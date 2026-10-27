@@ -341,13 +341,88 @@ export default function DriverMobileView({
   // Video element binding for live camera preview
   useEffect(() => {
     if (cameraActive && videoRef.current) {
-      const activeVideo = visionEngine.getActiveVideoElement();
-      if (activeVideo && activeVideo.srcObject) {
-        videoRef.current.srcObject = activeVideo.srcObject;
+      const activeStream = visionEngine.getActiveStream();
+      if (activeStream && videoRef.current.srcObject !== activeStream) {
+        videoRef.current.srcObject = activeStream;
         videoRef.current.play().catch(() => {});
       }
     }
   }, [cameraActive, cameraFacing]);
+
+  // ---------------------------------------------------------------------------
+  // Camera Control (WebRTC getUserMedia with Mobile Playback & Error Fallbacks)
+  // ---------------------------------------------------------------------------
+  const startRealCamera = async (facing = cameraFacing) => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('WebRTC camera is not supported or requires a secure HTTPS origin (https://10.253.13.215:5173).');
+        return false;
+      }
+
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+          audio: false,
+        });
+      } catch (err1) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facing },
+            audio: false,
+          });
+        } catch (err2) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+      }
+
+      if (!stream) {
+        alert('No camera stream returned. Please check browser permissions.');
+        return false;
+      }
+
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.muted = true;
+        videoRef.current.setAttribute('playsinline', 'true');
+        videoRef.current.setAttribute('webkit-playsinline', 'true');
+        try {
+          await videoRef.current.play();
+        } catch (pErr) {
+          console.warn('[DriverMobileView] Video direct play deferral:', pErr);
+        }
+      }
+
+      visionEngine.setLiveStream(stream, videoRef.current, facing);
+      setCameraActive(true);
+      setIsSimulation(false);
+      setIsStarted(true);
+      return true;
+    } catch (err) {
+      console.error('[DriverMobileView] Camera permission/access error:', err);
+      alert(`Camera Access Notice: ${err.name || 'Error'} — ${err.message || 'Please enable camera permissions in your browser address bar'}`);
+      return false;
+    }
+  };
+
+  const stopRealCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject;
+      if (stream.getTracks) {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+      videoRef.current.srcObject = null;
+    }
+    visionEngine.stopCameras();
+    setCameraActive(false);
+  };
 
   // ---------------------------------------------------------------------------
   // User Actions
@@ -423,11 +498,7 @@ export default function DriverMobileView({
       setIsSimulation(false);
       sensorEngine.setSimulationMode(false);
       await sensorEngine.requestPermissionsAndStart();
-      const res = await visionEngine.startCameras({
-        front: cameraFacing === 'user',
-        rear: cameraFacing === 'environment',
-      });
-      setCameraActive(res.front || res.rear);
+      await startRealCamera();
     }
 
     setIsStarted(true);
@@ -435,12 +506,11 @@ export default function DriverMobileView({
 
   const handleEndShift = () => {
     sensorEngine.stop();
-    visionEngine.stopCameras();
+    stopRealCamera();
     arbitrationEngine.stopEvaluationLoop();
     alertActuator.dismissActiveAlert();
     setIsStarted(false);
     setIsSimulation(false);
-    setCameraActive(false);
     setGisResult(null);
   };
 
@@ -476,13 +546,9 @@ export default function DriverMobileView({
   const handleSwitchCameraFacing = async () => {
     const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
     setCameraFacing(nextFacing);
-    if (!isSimulation && isStarted) {
-      await visionEngine.stopCameras();
-      const res = await visionEngine.startCameras({
-        front: nextFacing === 'user',
-        rear: nextFacing === 'environment',
-      });
-      setCameraActive(res.front || res.rear);
+    if (cameraActive) {
+      stopRealCamera();
+      await startRealCamera(nextFacing);
     }
   };
 
@@ -1086,18 +1152,11 @@ export default function DriverMobileView({
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             {/* Live Camera Toggle Button */}
             <button
-              onClick={async () => {
+              onClick={() => {
                 if (cameraActive) {
-                  await visionEngine.stopCameras();
-                  setCameraActive(false);
+                  stopRealCamera();
                 } else {
-                  setIsSimulation(false);
-                  const res = await visionEngine.startCameras({
-                    front: cameraFacing === 'user',
-                    rear: cameraFacing === 'environment',
-                  });
-                  setCameraActive(res.front || res.rear);
-                  if (res.front || res.rear) setIsStarted(true);
+                  startRealCamera();
                 }
               }}
               style={{
@@ -1133,7 +1192,7 @@ export default function DriverMobileView({
           style={{
             position: 'relative',
             width: '100%',
-            height: '140px',
+            height: '150px',
             borderRadius: '10px',
             overflow: 'hidden',
             background: '#15181e',
@@ -1144,35 +1203,34 @@ export default function DriverMobileView({
             marginBottom: '8px',
           }}
         >
-          {cameraActive ? (
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          ) : (
+          {/* Permanent Video Element in DOM for WebRTC Binding */}
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: cameraActive ? 'block' : 'none',
+            }}
+          />
+
+          {!cameraActive && (
             <div style={{ textAlign: 'center', color: 'var(--cvs-text-muted)', fontSize: '0.72rem', padding: '10px' }}>
-              <Camera size={26} style={{ margin: '0 auto 6px', color: 'var(--cvs-accent-cyan)', opacity: 0.8 }} />
+              <Camera size={26} style={{ margin: '0 auto 6px', color: 'var(--cvs-accent-amber)', opacity: 0.8 }} />
               <p style={{ fontWeight: 700, color: 'var(--cvs-text-primary)' }}>Live Camera Inactive</p>
               <p style={{ fontSize: '0.62rem', marginTop: '2px' }}>
-                Tap <strong>Start Real Camera</strong> above to enable your phone camera
+                Tap below to activate your smartphone's {cameraFacing === 'user' ? 'front (driver face)' : 'rear (cabin)'} camera
               </p>
               <button
-                onClick={async () => {
-                  setIsSimulation(false);
-                  const res = await visionEngine.startCameras({
-                    front: cameraFacing === 'user',
-                    rear: cameraFacing === 'environment',
-                  });
-                  setCameraActive(res.front || res.rear);
-                  if (res.front || res.rear) setIsStarted(true);
-                }}
+                type="button"
+                onClick={() => startRealCamera()}
                 className="btn btn-primary"
-                style={{ marginTop: '8px', padding: '4px 12px', fontSize: '0.65rem' }}
+                style={{ marginTop: '8px', padding: '6px 14px', fontSize: '0.7rem', cursor: 'pointer' }}
               >
-                Turn On {cameraFacing === 'user' ? 'Front (Driver Face)' : 'Rear (Cabin)'} Camera
+                ● Turn On {cameraFacing === 'user' ? 'Front (Driver Face)' : 'Rear (Cabin)'} Camera
               </button>
             </div>
           )}

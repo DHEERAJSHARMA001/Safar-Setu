@@ -357,6 +357,34 @@ export class VisionEngine {
   // -------------------------------------------------------------------------
   // Camera Ingestion (Front DMS + Rear Cabin)
   // -------------------------------------------------------------------------
+  setLiveStream(stream, videoElem, facingMode = 'user') {
+    this.activeStream = stream;
+    this.activeVideo = videoElem;
+    if (facingMode === 'user') {
+      this.frontStream = stream;
+      this.frontVideo = videoElem;
+    } else {
+      this.rearStream = stream;
+      this.rearVideo = videoElem;
+    }
+    this.mode = 'LIVE';
+    this.isRunning = true;
+    this._startProcessingLoop();
+    this.emit('statusChange', {
+      status: 'LIVE',
+      front: facingMode === 'user',
+      rear: facingMode === 'environment',
+    });
+  }
+
+  getActiveVideoElement() {
+    return this.activeVideo || this.frontVideo || this.rearVideo || null;
+  }
+
+  getActiveStream() {
+    return this.activeStream || this.frontStream || this.rearStream || null;
+  }
+
   async startCameras(options = { front: true, rear: true }) {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       console.warn('[VisionEngine] WebRTC getUserMedia unsupported. Activating Simulation mode.');
@@ -367,33 +395,65 @@ export class VisionEngine {
     let frontSuccess = false;
     let rearSuccess = false;
 
-    // Helper to create hidden video element
+    // Helper to create hidden video element without display: none (prevents mobile browser pause)
     const createVideoElem = () => {
       const v = document.createElement('video');
       v.autoplay = true;
       v.muted = true;
       v.playsInline = true;
-      v.style.display = 'none';
+      v.setAttribute('playsinline', 'true');
+      v.setAttribute('webkit-playsinline', 'true');
+      v.setAttribute('muted', 'true');
+      v.style.position = 'fixed';
+      v.style.top = '-9999px';
+      v.style.left = '-9999px';
+      v.style.width = '320px';
+      v.style.height = '240px';
+      v.style.opacity = '0';
+      v.style.pointerEvents = 'none';
       document.body.appendChild(v);
       return v;
+    };
+
+    const acquireStreamWithFallback = async (facing) => {
+      try {
+        return await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facing },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          },
+          audio: false,
+        });
+      } catch (err1) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facing },
+            audio: false,
+          });
+        } catch (err2) {
+          return await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        }
+      }
     };
 
     // 1. Acquire Front Camera (Driver Monitoring System)
     if (options.front) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: 'user',
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 15, max: 30 },
-          },
-          audio: false,
-        });
+        const stream = await acquireStreamWithFallback('user');
         this.frontStream = stream;
+        this.activeStream = stream;
         if (!this.frontVideo) this.frontVideo = createVideoElem();
         this.frontVideo.srcObject = stream;
-        await this.frontVideo.play();
+        this.activeVideo = this.frontVideo;
+        try {
+          await this.frontVideo.play();
+        } catch (playErr) {
+          console.warn('[VisionEngine] Front camera play deferral:', playErr);
+        }
         frontSuccess = true;
       } catch (err) {
         console.warn('[VisionEngine] Front camera access failed:', err.name, err.message);
@@ -403,22 +463,20 @@ export class VisionEngine {
     // 2. Acquire Rear Camera (Cabin Occupancy View)
     if (options.rear) {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: 'environment',
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 10, max: 20 },
-          },
-          audio: false,
-        });
+        const stream = await acquireStreamWithFallback('environment');
         this.rearStream = stream;
+        this.activeStream = stream;
         if (!this.rearVideo) this.rearVideo = createVideoElem();
         this.rearVideo.srcObject = stream;
-        await this.rearVideo.play();
+        this.activeVideo = this.rearVideo;
+        try {
+          await this.rearVideo.play();
+        } catch (playErr) {
+          console.warn('[VisionEngine] Rear camera play deferral:', playErr);
+        }
         rearSuccess = true;
       } catch (err) {
-        console.warn('[VisionEngine] Rear camera access failed (device may only have one camera):', err.message);
+        console.warn('[VisionEngine] Rear camera access failed:', err.message);
       }
     }
 
@@ -450,15 +508,20 @@ export class VisionEngine {
       this.rearStream.getTracks().forEach((t) => t.stop());
       this.rearStream = null;
     }
+    if (this.activeStream) {
+      this.activeStream.getTracks().forEach((t) => t.stop());
+      this.activeStream = null;
+    }
 
-    if (this.frontVideo && this.frontVideo.parentNode) {
+    if (this.frontVideo && this.frontVideo.parentNode && this.frontVideo.parentNode === document.body) {
       this.frontVideo.parentNode.removeChild(this.frontVideo);
       this.frontVideo = null;
     }
-    if (this.rearVideo && this.rearVideo.parentNode) {
+    if (this.rearVideo && this.rearVideo.parentNode && this.rearVideo.parentNode === document.body) {
       this.rearVideo.parentNode.removeChild(this.rearVideo);
       this.rearVideo = null;
     }
+    this.activeVideo = null;
 
     this.mode = 'OFFLINE';
     this.emit('statusChange', { status: 'OFFLINE' });
@@ -476,7 +539,8 @@ export class VisionEngine {
         this.lastFrameTimeMs = currentTimeMs;
         const currentFps = elapsed > 0 ? Math.round(1000 / elapsed) : this.targetFps;
 
-        if (this.mode === 'LIVE' && this.modelsLoaded && this.frontVideo && this.frontVideo.readyState >= 2) {
+        const activeVid = this.activeVideo || this.frontVideo || this.rearVideo;
+        if (this.mode === 'LIVE' && this.modelsLoaded && activeVid && activeVid.readyState >= 2) {
           this._processLiveFrame(currentTimeMs, currentFps);
         } else if (this.mode === 'SIMULATION' || !this.modelsLoaded) {
           this._processSimulatedFrame(currentFps);
@@ -493,7 +557,7 @@ export class VisionEngine {
   // In-Memory Live Frame Analysis (DPDP Act 2023 Compliant)
   // -------------------------------------------------------------------------
   _processLiveFrame(timestampMs, currentFps) {
-    const video = this.frontVideo;
+    const video = this.activeVideo || this.frontVideo || this.rearVideo;
     if (!video || video.videoWidth === 0) return;
 
     // 1. Process Face Mesh for DMS (Driver Monitoring System)
@@ -771,8 +835,9 @@ export class VisionEngine {
     ctx.clearRect(0, 0, w, h);
 
     // 1. Draw source video frame or synthetic cabin preview
-    if (this.mode === 'LIVE' && this.frontVideo && this.frontVideo.readyState >= 2) {
-      ctx.drawImage(this.frontVideo, 0, 0, w, h);
+    const activeVid = this.activeVideo || this.frontVideo || this.rearVideo;
+    if (this.mode === 'LIVE' && activeVid && activeVid.readyState >= 2) {
+      ctx.drawImage(activeVid, 0, 0, w, h);
     } else {
       // Draw deterministic synthetic dark cockpit view (Warm Titanium Slate)
       const grad = ctx.createLinearGradient(0, 0, w, h);
