@@ -573,6 +573,9 @@ export default function PassengerMobileView({
               borderRadius: '14px',
               border: '1px solid var(--cvs-border)',
               overflow: 'hidden',
+              position: 'relative',
+              zIndex: 1,
+              isolation: 'isolate',
             }}
           />
         </div>

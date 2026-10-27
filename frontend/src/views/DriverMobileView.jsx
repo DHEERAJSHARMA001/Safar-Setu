@@ -1324,6 +1324,9 @@ export default function DriverMobileView({
               borderRadius: '12px',
               overflow: 'hidden',
               border: '1px solid var(--cvs-border)',
+              position: 'relative',
+              zIndex: 1,
+              isolation: 'isolate',
             }}
           />
 

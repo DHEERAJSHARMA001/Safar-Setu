@@ -106,15 +106,23 @@ export default function App() {
   const [passengerUser, setPassengerUser] = useState(() => {
     try {
       const saved = localStorage.getItem('cvs_passenger_user');
-      return saved ? JSON.parse(saved) : {
-        name: 'Deepika Sharma',
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.name && parsed.name.toLowerCase().includes('deepika')) {
+          parsed.name = 'ABC Passenger';
+          localStorage.setItem('cvs_passenger_user', JSON.stringify(parsed));
+        }
+        return parsed;
+      }
+      return {
+        name: 'ABC Passenger',
         phone: '+91 98111 22334',
         vehicle: 'JK02-1234',
         route: 'Route 55: Jammu Central ↔ Katra Basecamp',
         seat: '14A • Window',
       };
     } catch (e) {
-      return { name: 'Deepika Sharma', phone: '+91 98111 22334', route: 'Route 55: Jammu Central ↔ Katra Basecamp', seat: '14A' };
+      return { name: 'ABC Passenger', phone: '+91 98111 22334', route: 'Route 55: Jammu Central ↔ Katra Basecamp', seat: '14A' };
     }
   });
 
@@ -829,7 +837,7 @@ export default function App() {
             padding: '12px 24px',
             position: 'sticky',
             top: 0,
-            zIndex: 30,
+            zIndex: 50,
             boxShadow: 'var(--cvs-shadow-sm)',
           }}
         >
@@ -962,7 +970,7 @@ export default function App() {
                       border: '1px solid var(--cvs-border)',
                       boxShadow: '0 18px 48px rgba(28, 46, 34, 0.18), 0 4px 12px rgba(0,0,0,0.06)',
                       overflow: 'hidden',
-                      zIndex: 100,
+                      zIndex: 9999,
                       display: 'flex',
                       flexDirection: 'column',
                     }}
@@ -1383,7 +1391,7 @@ export default function App() {
             inset: 0,
             backgroundColor: 'rgba(15, 26, 19, 0.55)',
             backdropFilter: 'blur(4px)',
-            zIndex: 110,
+            zIndex: 99999,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1543,7 +1551,7 @@ export default function App() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Deepika Sharma or Ramesh Kumar"
+                      placeholder="e.g. ABC Driver or Ramesh Kumar"
                       value={regDriverName}
                       onChange={(e) => setRegDriverName(e.target.value)}
                       className="form-input"
@@ -1751,7 +1759,7 @@ export default function App() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Deepika Sharma"
+                      placeholder="e.g. ABC Passenger"
                       value={regPassengerName}
                       onChange={(e) => setRegPassengerName(e.target.value)}
                       className="form-input"

@@ -209,11 +209,11 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
         attributionControl: false,
       });
 
-      // OpenStreetMap tile layer (No API key required) styled with dark-map-tiles filter
+      // OpenStreetMap tile layer (No API key required) styled with warm-map-tiles filter
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap contributors',
-        className: 'dark-map-tiles',
+        className: 'warm-map-tiles',
       }).addTo(map);
 
       // Fetch and draw pre-cached NH44 curve geometry from /api/gis/cached-tiles
@@ -225,7 +225,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
               style: (feature) => {
                 const isHighRisk = feature.properties?.risk_tier === 'HIGH' || feature.properties?.measured_menger_radius_m < 35;
                 return {
-                  color: isHighRisk ? '#ef4444' : '#f59e0b',
+                  color: isHighRisk ? '#c0392b' : '#c05634',
                   weight: isHighRisk ? 5 : 3,
                   opacity: 0.85,
                 };
@@ -234,11 +234,11 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                 const props = feature.properties || {};
                 layer.bindPopup(`
                   <div style="font-size:11px;line-height:1.4;">
-                    <strong style="color:#fbbf24;">${props.name || 'High Risk Curve'}</strong><br/>
+                    <strong style="color:#c05634;">${props.name || 'High Risk Curve'}</strong><br/>
                     <strong>Curve ID:</strong> ${props.curve_id || 'NH44'}<br/>
                     <strong>Menger Radius (R):</strong> ${props.measured_menger_radius_m?.toFixed(1) || '—'} m<br/>
                     <strong>Max Safe Speed:</strong> ${props.designed_safe_speed_kmh?.toFixed(0) || '—'} km/h<br/>
-                    <strong>Risk Tier:</strong> <span style="color:${props.risk_tier === 'HIGH' ? '#ef4444' : '#f59e0b'};font-weight:bold;">${props.risk_tier || 'HIGH'}</span>
+                    <strong>Risk Tier:</strong> <span style="color:${props.risk_tier === 'HIGH' ? '#c0392b' : '#c05634'};font-weight:bold;">${props.risk_tier || 'HIGH'}</span>
                   </div>
                 `);
               },
@@ -248,9 +248,55 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
         })
         .catch((e) => console.warn('[AdminDashboard] Curves GeoJSON load error:', e));
 
+      // Plot initial fleet markers
+      const initialFleet = [
+        { reg: 'JK02-1234', lat: 33.08415, lon: 75.32612, speed: 42, mode: 'GPS_LOCKED', occ: 18 },
+        { reg: 'JK01-5678', lat: 33.02500, lon: 75.28500, speed: 35, mode: 'IMU_DEAD_RECKONING', occ: 22 },
+        { reg: 'JK14-9988', lat: 33.15500, lon: 75.32100, speed: 48, mode: 'GPS_LOCKED', occ: 29 },
+      ];
+
+      initialFleet.forEach((pos) => {
+        const isDr = pos.mode === 'IMU_DEAD_RECKONING';
+        const markerColor = isDr ? '#d97706' : '#2e7d44';
+        const customIcon = L.divIcon({
+          className: 'admin-vehicle-marker',
+          html: `
+            <div style="display:flex;flex-direction:column;align-items:center;">
+              <div style="background:${markerColor};color:white;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.25);">
+                🚌 ${pos.reg} (${pos.speed} km/h)
+              </div>
+              <div style="width:12px;height:12px;border-radius:50%;background:${markerColor};border:2px solid white;margin-top:2px;box-shadow:0 0 6px ${markerColor};"></div>
+            </div>
+          `,
+          iconSize: [110, 38],
+          iconAnchor: [55, 38],
+        });
+
+        const marker = L.marker([pos.lat, pos.lon], { icon: customIcon })
+          .bindPopup(`
+            <div style="font-size:11px;line-height:1.4;">
+              <strong>Commercial Bus: ${pos.reg}</strong><br/>
+              Speed: <strong>${pos.speed} km/h</strong><br/>
+              Mode: <strong>${pos.mode}</strong><br/>
+              Occupancy: <strong>${pos.occ} passengers</strong>
+            </div>
+          `)
+          .addTo(map);
+        vehicleMarkersRef.current[pos.reg] = marker;
+      });
+
       mapInstanceRef.current = map;
     }
-  }, []);
+
+    // When switching to MAP tab, force Leaflet to recalculate container bounds and render tiles
+    if (activeTab === 'MAP' && mapInstanceRef.current) {
+      setTimeout(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      }, 120);
+    }
+  }, [activeTab]);
 
   // Update vehicle markers on map
   const updateVehiclePosition = useCallback((telemetry) => {
@@ -1158,52 +1204,65 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
       {/* ====================================================================
           TAB 2: FULL LIVE GIS ROUTE MAP
           ==================================================================== */}
-      {activeTab === 'MAP' && (
-        <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <MapPin size={20} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-              <div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>NH-44 Full Fleet Live Tracking Map</h3>
-                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
-                  Real-time GPS & Dead-Reckoning positions with mountain curve safety overlays
-                </p>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <button
-                onClick={() => {
-                  const marker = vehicleMarkersRef.current[activeVehicleReg];
-                  if (marker && mapInstanceRef.current) {
-                    mapInstanceRef.current.setView(marker.getLatLng(), 15, { animate: true });
-                  }
-                }}
-                className="btn btn-ghost"
-                style={{ padding: '6px 12px', fontSize: '0.72rem' }}
-              >
-                <Crosshair size={13} />
-                <span>Center on {activeVehicleReg}</span>
-              </button>
-
-              <button onClick={() => setActiveTab('FLEET')} className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.72rem' }}>
-                Back to Dashboard
-              </button>
+      <div
+        className="cvs-card"
+        style={{
+          display: activeTab === 'MAP' ? 'flex' : 'none',
+          padding: '18px',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <MapPin size={20} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+            <div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>NH-44 Full Fleet Live Tracking Map</h3>
+              <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
+                Real-time GPS & Dead-Reckoning positions with mountain curve safety overlays
+              </p>
             </div>
           </div>
 
-          <div
-            ref={mapContainerRef}
-            style={{
-              width: '100%',
-              height: '520px',
-              borderRadius: '14px',
-              border: '1px solid var(--cvs-border)',
-              overflow: 'hidden',
-            }}
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              onClick={() => {
+                if (mapInstanceRef.current) {
+                  const marker = vehicleMarkersRef.current[activeVehicleReg];
+                  if (marker) {
+                    mapInstanceRef.current.setView(marker.getLatLng(), 14, { animate: true });
+                  } else {
+                    mapInstanceRef.current.setView([33.08415, 75.32612], 14, { animate: true });
+                  }
+                }
+              }}
+              className="btn btn-ghost"
+              style={{ padding: '6px 12px', fontSize: '0.72rem' }}
+            >
+              <Crosshair size={13} />
+              <span>Center on {activeVehicleReg}</span>
+            </button>
+
+            <button onClick={() => setActiveTab('FLEET')} className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.72rem' }}>
+              Back to Dashboard
+            </button>
+          </div>
         </div>
-      )}
+
+        <div
+          ref={mapContainerRef}
+          style={{
+            width: '100%',
+            height: '520px',
+            borderRadius: '14px',
+            border: '1px solid var(--cvs-border)',
+            overflow: 'hidden',
+            position: 'relative',
+            zIndex: 1,
+            isolation: 'isolate',
+          }}
+        />
+      </div>
 
       {/* ====================================================================
           TAB 3: CRYPTOGRAPHIC HASH CHAIN VERIFIER (SRS FR-11)
