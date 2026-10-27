@@ -30,6 +30,8 @@ import {
   Check,
   UserPlus,
   X,
+  Gauge,
+  Navigation,
 } from 'lucide-react';
 
 import sensorEngine, { SensorMode } from '../services/sensors/sensorFusion';
@@ -118,6 +120,8 @@ export default function DriverMobileView({
   const [isSyncingOutbox, setIsSyncingOutbox] = useState(false);
   const [showOutboxDrawer, setShowOutboxDrawer] = useState(false);
   const [showImuDetails, setShowImuDetails] = useState(false);
+  const [showVisionDiagnostics, setShowVisionDiagnostics] = useState(false);
+  const [showTestingTools, setShowTestingTools] = useState(false);
   const [personalSafetyScore, setPersonalSafetyScore] = useState(92.5);
 
   // Vehicle & Driver info
@@ -895,17 +899,17 @@ export default function DriverMobileView({
               >
                 {activeAlert.severity}: {activeAlert.type.replace('_', ' ')}
               </span>
-              <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-primary)', marginTop: '2px' }}>
+              <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-primary)', marginTop: '2px' }}>
                 {activeAlert.type === 'OVERSPEED_CURVE'
-                  ? `Speed ${formatSpeed(activeAlert.record.speed_actual)} km/h exceeds safe curve limit ${formatSpeed(activeAlert.record.speed_safe)} km/h`
+                  ? `Speed ${formatSpeed(activeAlert.record.speed_actual)} km/h exceeds safe curve limit (${formatSpeed(activeAlert.record.speed_safe)} km/h). Please slow down.`
                   : activeAlert.type === 'DROWSINESS'
-                  ? 'Eye aspect ratio < 0.21! Pull over safely immediately.'
+                  ? 'Signs of fatigue/drowsiness detected! Please pull over safely and take a rest break.'
                   : activeAlert.type === 'DISTRACTION'
-                  ? 'Eyes off road! Maintain forward driving attention.'
+                  ? 'Eyes off the road! Please keep your attention focused forward.'
                   : activeAlert.type === 'PHONE_USE'
-                  ? 'Mobile phone use detected near steering wheel!'
+                  ? 'Mobile phone use detected! Please keep both hands on the wheel.'
                   : activeAlert.type === 'OVERCROWDING'
-                  ? 'Cabin occupancy exceeds legal permitted capacity!'
+                  ? 'Cabin exceeds permitted legal passenger limit!'
                   : 'Emergency alert registered.'}
               </p>
             </div>
@@ -920,662 +924,703 @@ export default function DriverMobileView({
         </div>
       )}
 
-      {/* Responsive Cockpit Layout: Auto-stacks on Mobile, Wide 2-Column on Laptop/Desktop */}
+            {/* Responsive Cockpit Layout: Auto-stacks on Mobile, Wide 2-Column on Laptop/Desktop */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px', alignItems: 'start', marginBottom: '14px' }}>
-        {/* Left Column: Speedometer HUD, Safe Curve Limit & Infraction Testing */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {/* ====================================================================
-          2. Primary Speed & Curve Anticipation HUD (High-Contrast Circular HUD)
-          ==================================================================== */}
-      <div
-        className="glass-card"
-        style={{
-          padding: '16px',
-          marginBottom: '10px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          position: 'relative',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', width: '100%', gap: '12px' }}>
-          {/* Actual Speedometer */}
-          <div style={{ textAlign: 'center' }}>
-            <div
-              className="speed-gauge"
-              style={{
-                width: '136px',
-                height: '136px',
-                background: `conic-gradient(from 135deg, ${actualSpeedColor}33 0deg, ${actualSpeedColor} ${Math.min((speed / 80) * 270, 270)}deg, var(--cvs-bg-elevated) ${Math.min((speed / 80) * 270, 270)}deg)`,
-              }}
-            >
-              <div className="speed-gauge-inner" style={{ width: '110px', height: '110px' }}>
-                <span className="speed-value" style={{ color: actualSpeedColor, fontSize: '2.4rem' }}>
-                  {speed}
-                </span>
-                <span className="speed-unit">KM/H</span>
+        {/* ==================================================================
+            LEFT COLUMN: Speed, Road Advisory & Vehicle Stability
+            ================================================================== */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Card 1: Primary Speed & Curve Advisory Card */}
+          <div
+            className="glass-card"
+            style={{
+              padding: '18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--glass-border)', paddingBottom: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Gauge size={18} style={{ color: 'var(--cvs-accent-amber)' }} />
+                <span style={{ fontSize: '0.88rem', fontWeight: 800 }}>Driving Speed & Curve Guidance</span>
               </div>
-            </div>
-            <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginTop: '4px', fontWeight: 600 }}>
-              ACTUAL SPEED
-            </p>
-          </div>
-
-          {/* Recommended Safe Curve Speed ($v_safe$) & Radius */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-            <div
-              style={{
-                width: '94px',
-                height: '94px',
-                borderRadius: '50%',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: isCritical
-                  ? 'rgba(239, 68, 68, 0.15)'
-                  : isAdvisory
-                  ? 'rgba(245, 158, 11, 0.15)'
-                  : 'rgba(16, 185, 129, 0.15)',
-                border: `2.5px solid ${isCritical ? 'var(--cvs-critical)' : isAdvisory ? 'var(--cvs-advisory)' : 'var(--cvs-safe)'}`,
-              }}
-            >
               <span
                 style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '1.9rem',
-                  fontWeight: 800,
-                  color: isCritical ? 'var(--cvs-critical)' : isAdvisory ? 'var(--cvs-advisory)' : 'var(--cvs-safe)',
-                  lineHeight: 1,
-                }}
-              >
-                {safeSpeed != null ? safeSpeed : '—'}
-              </span>
-              <span style={{ fontSize: '0.55rem', color: 'var(--cvs-text-muted)', fontWeight: 700, marginTop: '2px' }}>
-                SAFE KM/H
-              </span>
-            </div>
-
-            {/* Upcoming Curve Radius */}
-            <div
-              style={{
-                textAlign: 'center',
-                padding: '4px 10px',
-                borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.04)',
-                border: '1px solid var(--glass-border)',
-                minWidth: '100px',
-              }}
-            >
-              <p style={{ fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>CURVE RADIUS</p>
-              <p style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 700, color: 'var(--cvs-accent-cyan)' }}>
-                {curveRadius != null ? `${curveRadius}m` : 'Straight'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Distance Countdown Bar */}
-        {distanceToCurve != null && (
-          <div style={{ width: '100%', marginTop: '12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', marginBottom: '4px' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--cvs-text-secondary)' }}>
-                <MapPin size={12} style={{ color: 'var(--cvs-accent-cyan)' }} />
-                <span>Upcoming: {gisResult?.curveName || 'Hill Curve Ahead'}</span>
-              </span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--cvs-accent-amber)' }}>
-                {distanceToCurve}m
-              </span>
-            </div>
-            <div
-              style={{
-                width: '100%',
-                height: '6px',
-                background: 'var(--cvs-bg-elevated)',
-                borderRadius: '3px',
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  height: '100%',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: '12px',
                   background: isCritical
+                    ? 'rgba(244, 63, 94, 0.15)'
+                    : isAdvisory
+                    ? 'rgba(245, 158, 11, 0.15)'
+                    : 'rgba(16, 185, 129, 0.15)',
+                  color: isCritical
                     ? 'var(--cvs-critical)'
                     : isAdvisory
                     ? 'var(--cvs-advisory)'
                     : 'var(--cvs-safe)',
-                  width: `${Math.max(5, Math.min(100, (1 - distanceToCurve / Math.max(warningDistance, 250)) * 100))}%`,
-                  transition: 'width 0.2s ease',
+                  border: `1px solid ${
+                    isCritical
+                      ? 'rgba(244, 63, 94, 0.3)'
+                      : isAdvisory
+                      ? 'rgba(245, 158, 11, 0.3)'
+                      : 'rgba(16, 185, 129, 0.3)'
+                  }`,
                 }}
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* ====================================================================
-          3. One-Click Demo Infraction & Scenario Buttons (SRS 10.1)
-          ==================================================================== */}
-      <div
-        className="glass-card-sm"
-        style={{
-          padding: '10px 12px',
-          marginBottom: '10px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <Zap size={13} style={{ color: 'var(--cvs-accent-amber)' }} />
-            One-Click Infraction Injectors (Demo Testing)
-          </span>
-          <button
-            onClick={() => handleInjectDemo('RESET_NORMAL')}
-            className="btn btn-ghost"
-            style={{ padding: '2px 6px', fontSize: '0.62rem' }}
-          >
-            Reset
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-          <button
-            onClick={() => handleInjectDemo('OVERSPEED')}
-            className="btn btn-ghost"
-            style={{ padding: '6px 4px', fontSize: '0.65rem', borderColor: 'rgba(239, 68, 68, 0.3)' }}
-          >
-            Curve Overspeed
-          </button>
-          <button
-            onClick={() => handleInjectDemo('TUNNEL_DROPOUT')}
-            className="btn btn-ghost"
-            style={{ padding: '6px 4px', fontSize: '0.65rem', borderColor: 'rgba(139, 92, 246, 0.4)' }}
-          >
-            GPS Tunnel (DR)
-          </button>
-          <button
-            onClick={() => handleInjectDemo('DROWSINESS')}
-            className="btn btn-ghost"
-            style={{
-              padding: '6px 4px',
-              fontSize: '0.65rem',
-              borderColor: activeVisionScenario === 'DROWSINESS' ? 'var(--cvs-critical)' : 'var(--glass-border)',
-            }}
-          >
-            Drowsiness
-          </button>
-          <button
-            onClick={() => handleInjectDemo('PHONE_USE')}
-            className="btn btn-ghost"
-            style={{
-              padding: '6px 4px',
-              fontSize: '0.65rem',
-              borderColor: activeVisionScenario === 'PHONE_USE' ? 'var(--cvs-critical)' : 'var(--glass-border)',
-            }}
-          >
-            Phone Use
-          </button>
-          <button
-            onClick={() => handleInjectDemo('OVERCROWDING')}
-            className="btn btn-ghost"
-            style={{
-              padding: '6px 4px',
-              fontSize: '0.65rem',
-              borderColor: activeVisionScenario === 'OVERCROWDING' ? 'var(--cvs-critical)' : 'var(--glass-border)',
-            }}
-          >
-            Overcrowding
-          </button>
-          <button
-            onClick={() => handleInjectDemo('RESET_NORMAL')}
-            className="btn btn-ghost"
-            style={{ padding: '6px 4px', fontSize: '0.65rem', color: 'var(--cvs-safe)' }}
-          >
-            <Check size={11} /> Clear All
-          </button>
-        </div>
-      </div>
-
-        </div>
-
-        {/* Right Column: AI Vision Preview, IMU Telemetry, Blackbox Outbox & SOS */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {/* ====================================================================
-              4. Live Mobile Sensor & AI Telemetry Cards
-              ==================================================================== */}
-      {/* (A) Camera AI Preview (DMS + Passenger Occupancy) */}
-      <div className="glass-card-sm" style={{ padding: '12px', marginBottom: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Camera size={14} style={{ color: 'var(--cvs-accent-cyan)' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Edge AI Camera (DMS & Cabin)</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            {/* Live Camera Toggle Button */}
-            <button
-              onClick={() => {
-                if (cameraActive) {
-                  stopRealCamera();
-                } else {
-                  startRealCamera();
-                }
-              }}
-              style={{
-                padding: '3px 8px',
-                fontSize: '0.62rem',
-                borderRadius: '6px',
-                border: '1px solid',
-                borderColor: cameraActive ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-                background: cameraActive ? 'rgba(244, 63, 94, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                color: cameraActive ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-                cursor: 'pointer',
-                fontWeight: 700,
-              }}
-              title="Activate or stop live smartphone camera"
-            >
-              {cameraActive ? '■ Stop Camera' : '● Start Real Camera'}
-            </button>
-
-            {/* Front vs Rear Camera Switch */}
-            <button
-              onClick={handleSwitchCameraFacing}
-              className="btn btn-ghost"
-              style={{ padding: '3px 8px', fontSize: '0.62rem' }}
-              title="Switch between front selfie camera (Driver DMS) and rear camera (Cabin/Road)"
-            >
-              {cameraFacing === 'user' ? 'Front: Face (DMS)' : 'Rear: Cabin / Road'}
-            </button>
-          </div>
-        </div>
-
-        {/* Video / Visual Preview Display */}
-        <div
-          style={{
-            position: 'relative',
-            width: '100%',
-            height: '150px',
-            borderRadius: '10px',
-            overflow: 'hidden',
-            background: '#15181e',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            border: '1px solid var(--glass-border)',
-            marginBottom: '8px',
-          }}
-        >
-          {/* Permanent Video Element in DOM for WebRTC Binding */}
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              display: cameraActive ? 'block' : 'none',
-            }}
-          />
-
-          {!cameraActive && (
-            <div style={{ textAlign: 'center', color: 'var(--cvs-text-muted)', fontSize: '0.72rem', padding: '10px' }}>
-              <Camera size={26} style={{ margin: '0 auto 6px', color: 'var(--cvs-accent-amber)', opacity: 0.8 }} />
-              <p style={{ fontWeight: 700, color: 'var(--cvs-text-primary)' }}>Live Camera Inactive</p>
-              <p style={{ fontSize: '0.62rem', marginTop: '2px' }}>
-                Tap below to activate your smartphone's {cameraFacing === 'user' ? 'front (driver face)' : 'rear (cabin)'} camera
-              </p>
-              <button
-                type="button"
-                onClick={() => startRealCamera()}
-                className="btn btn-primary"
-                style={{ marginTop: '8px', padding: '6px 14px', fontSize: '0.7rem', cursor: 'pointer' }}
               >
-                ● Turn On {cameraFacing === 'user' ? 'Front (Driver Face)' : 'Rear (Cabin)'} Camera
-              </button>
+                {isCritical ? 'OVERSPEED' : isAdvisory ? 'CAUTION' : 'SPEED NORMAL'}
+              </span>
             </div>
-          )}
 
-          {/* Overlay HUD indicators */}
-          <div
-            style={{
-              position: 'absolute',
-              top: '6px',
-              left: '6px',
-              background: 'rgba(0,0,0,0.6)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              fontSize: '0.6rem',
-              fontFamily: 'var(--font-mono)',
-              color: visionMetrics.isDrowsy ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-            }}
-          >
-            EAR: {visionMetrics.ear?.toFixed(2)} {visionMetrics.isDrowsy && '⚠ CLOSED'}
-          </div>
+            {/* Speeds Row: Current Speed + Recommended Speed Limit */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: '16px', padding: '6px 0' }}>
+              {/* Actual Speed */}
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '4px' }}>
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '3.6rem',
+                      fontWeight: 900,
+                      color: actualSpeedColor,
+                      lineHeight: 1,
+                    }}
+                  >
+                    {speed}
+                  </span>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--cvs-text-muted)' }}>KM/H</span>
+                </div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-secondary)', marginTop: '4px', fontWeight: 600 }}>
+                  CURRENT DRIVING SPEED
+                </p>
+              </div>
 
-          <div
-            style={{
-              position: 'absolute',
-              top: '6px',
-              right: '6px',
-              background: 'rgba(0,0,0,0.6)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              fontSize: '0.6rem',
-              fontFamily: 'var(--font-mono)',
-              color: visionMetrics.phoneDetected ? 'var(--cvs-critical)' : 'var(--cvs-text-secondary)',
-            }}
-          >
-            Phone: {visionMetrics.phoneDetected ? 'DETECTED' : 'CLEAR'}
-          </div>
+              {/* Speed Limit Road Badge */}
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                <div
+                  style={{
+                    width: '82px',
+                    height: '82px',
+                    borderRadius: '50%',
+                    background: 'var(--cvs-bg-elevated)',
+                    border: `3px solid ${isCritical ? 'var(--cvs-critical)' : isAdvisory ? 'var(--cvs-advisory)' : 'var(--cvs-safe)'}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '1.8rem',
+                      fontWeight: 900,
+                      color: isCritical ? 'var(--cvs-critical)' : isAdvisory ? 'var(--cvs-advisory)' : 'var(--cvs-safe)',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {safeSpeed != null ? safeSpeed : '50'}
+                  </span>
+                  <span style={{ fontSize: '0.52rem', fontWeight: 800, color: 'var(--cvs-text-muted)', letterSpacing: '0.04em' }}>
+                    LIMIT KM/H
+                  </span>
+                </div>
+                <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>
+                  {curveRadius != null ? `Curve R=${curveRadius}m` : 'Straight Road'}
+                </span>
+              </div>
+            </div>
 
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '6px',
-              left: '6px',
-              background: 'rgba(0,0,0,0.6)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              fontSize: '0.6rem',
-              fontFamily: 'var(--font-mono)',
-            }}
-          >
-            Yaw: {visionMetrics.headPose?.yaw?.toFixed(0)}° | Pitch: {visionMetrics.headPose?.pitch?.toFixed(0)}°
-          </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '6px',
-              right: '6px',
-              background: 'rgba(0,0,0,0.6)',
-              padding: '2px 6px',
-              borderRadius: '4px',
-              fontSize: '0.6rem',
-              fontFamily: 'var(--font-mono)',
-              color: visionMetrics.isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-            }}
-          >
-            Seats: {visionMetrics.cabinOccupancy} / 25
-          </div>
-        </div>
-
-        {/* Vision Metric Pills */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', fontSize: '0.65rem' }}>
-          <div
-            style={{
-              padding: '6px',
-              borderRadius: '6px',
-              background: visionMetrics.isDrowsy ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-              border: `1px solid ${visionMetrics.isDrowsy ? 'var(--cvs-critical)' : 'transparent'}`,
-              textAlign: 'center',
-            }}
-          >
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>EAR (Drowsy)</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: visionMetrics.isDrowsy ? 'var(--cvs-critical)' : 'var(--cvs-safe)' }}>
-              {visionMetrics.ear?.toFixed(2)}
-            </p>
-          </div>
-
-          <div
-            style={{
-              padding: '6px',
-              borderRadius: '6px',
-              background: visionMetrics.isYawning ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-              textAlign: 'center',
-            }}
-          >
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>MAR (Yawn)</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: visionMetrics.isYawning ? 'var(--cvs-advisory)' : 'var(--cvs-safe)' }}>
-              {visionMetrics.mar?.toFixed(2)}
-            </p>
-          </div>
-
-          <div
-            style={{
-              padding: '6px',
-              borderRadius: '6px',
-              background: visionMetrics.isDistracted ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-              border: `1px solid ${visionMetrics.isDistracted ? 'var(--cvs-critical)' : 'transparent'}`,
-              textAlign: 'center',
-            }}
-          >
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Head Pose</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: visionMetrics.isDistracted ? 'var(--cvs-critical)' : 'var(--cvs-safe)' }}>
-              {Math.abs(visionMetrics.headPose?.yaw || 0) > 30 ? 'Distracted' : 'Focused'}
-            </p>
-          </div>
-
-          <div
-            style={{
-              padding: '6px',
-              borderRadius: '6px',
-              background: visionMetrics.isOvercrowded ? 'rgba(239, 68, 68, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-              border: `1px solid ${visionMetrics.isOvercrowded ? 'var(--cvs-critical)' : 'transparent'}`,
-              textAlign: 'center',
-            }}
-          >
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Cabin Count</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: visionMetrics.isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-text-primary)' }}>
-              {visionMetrics.cabinOccupancy} / 25
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* (B) Gyroscope & IMU Card */}
-      <div className="glass-card-sm" style={{ padding: '12px', marginBottom: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Activity size={14} style={{ color: 'var(--cvs-accent-purple)' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>IMU & Gyroscope Telemetry</span>
-          </div>
-          <button
-            onClick={() => setShowImuDetails(!showImuDetails)}
-            style={{ background: 'none', border: 'none', color: 'var(--cvs-text-muted)', cursor: 'pointer', padding: 0 }}
-          >
-            {showImuDetails ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-        </div>
-
-        {/* 3-Axis Gyroscope Rates (alpha, beta, gamma deg/s) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px', fontFamily: 'var(--font-mono)', fontSize: '0.68rem', marginBottom: '8px' }}>
-          <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '4px 6px', borderRadius: '4px' }}>
-            <span style={{ color: 'var(--cvs-text-muted)' }}>α (Yaw): </span>
-            <span style={{ color: 'var(--cvs-text-primary)' }}>{sensorState.gyroAlpha?.toFixed(1) || '0.0'}°/s</span>
-          </div>
-          <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '4px 6px', borderRadius: '4px' }}>
-            <span style={{ color: 'var(--cvs-text-muted)' }}>β (Pitch): </span>
-            <span style={{ color: 'var(--cvs-text-primary)' }}>{sensorState.gyroBeta?.toFixed(1) || '0.0'}°/s</span>
-          </div>
-          <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '4px 6px', borderRadius: '4px' }}>
-            <span style={{ color: 'var(--cvs-text-muted)' }}>γ (Roll): </span>
-            <span style={{ color: 'var(--cvs-text-primary)' }}>{sensorState.gyroGamma?.toFixed(1) || '0.0'}°/s</span>
-          </div>
-        </div>
-
-        {/* Lateral G-Force Bar */}
-        <div style={{ marginBottom: '8px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.65rem', marginBottom: '3px' }}>
-            <span style={{ color: 'var(--cvs-text-secondary)' }}>Lateral Cornering Force:</span>
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontWeight: 700,
-                color: sensorState.harshCornering ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-              }}
-            >
-              {(sensorState.lateralAccel / 9.81).toFixed(2)}g {sensorState.harshCornering && '⚠ HARSH'}
-            </span>
-          </div>
-          <div
-            style={{
-              width: '100%',
-              height: '5px',
-              borderRadius: '3px',
-              background: 'var(--cvs-bg-elevated)',
-              overflow: 'hidden',
-            }}
-          >
+            {/* Glanceable Road Guidance Status Ribbon */}
             <div
               style={{
-                height: '100%',
-                background: sensorState.harshCornering ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-                width: `${Math.min(100, ((sensorState.lateralAccel / 9.81) / 0.65) * 100)}%`,
-                transition: 'width 0.15s ease',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                background: isCritical
+                  ? 'rgba(244, 63, 94, 0.12)'
+                  : isAdvisory
+                  ? 'rgba(245, 158, 11, 0.12)'
+                  : 'rgba(16, 185, 129, 0.1)',
+                border: `1px solid ${
+                  isCritical
+                    ? 'rgba(244, 63, 94, 0.3)'
+                    : isAdvisory
+                    ? 'rgba(245, 158, 11, 0.3)'
+                    : 'rgba(16, 185, 129, 0.25)'
+                }`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
               }}
-            />
+            >
+              <Navigation
+                size={16}
+                style={{
+                  color: isCritical
+                    ? 'var(--cvs-critical)'
+                    : isAdvisory
+                    ? 'var(--cvs-advisory)'
+                    : 'var(--cvs-safe)',
+                  flexShrink: 0,
+                }}
+              />
+              <div>
+                <p style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+                  {isCritical
+                    ? `Speed Exceeds Safe Curve Limit (${safeSpeed} km/h)! Reduce speed now.`
+                    : isAdvisory
+                    ? `Upcoming Bend Ahead in ${distanceToCurve || 240}m. Maintain under ${safeSpeed} km/h.`
+                    : 'Driving at Safe Speed. NH-44 Highway conditions clear.'}
+                </p>
+                <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                  {gisResult?.curveName || 'NH-44 Jammu • Patnitop Circular Corridor'}
+                </span>
+              </div>
+            </div>
+
+            {/* Distance Countdown Bar */}
+            {distanceToCurve != null && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', marginBottom: '4px' }}>
+                  <span style={{ color: 'var(--cvs-text-secondary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <MapPin size={11} style={{ color: 'var(--cvs-accent-amber)' }} />
+                    <span>Distance to Curve:</span>
+                  </span>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--cvs-accent-amber)' }}>
+                    {distanceToCurve} meters
+                  </span>
+                </div>
+                <div
+                  style={{
+                    width: '100%',
+                    height: '6px',
+                    background: 'var(--cvs-bg-elevated)',
+                    borderRadius: '3px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      background: isCritical
+                        ? 'var(--cvs-critical)'
+                        : isAdvisory
+                        ? 'var(--cvs-advisory)'
+                        : 'var(--cvs-safe)',
+                      width: `${Math.max(5, Math.min(100, (1 - distanceToCurve / Math.max(warningDistance, 250)) * 100))}%`,
+                      transition: 'width 0.2s ease',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Card 2: Vehicle Dynamics & Motion Stability */}
+          <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Activity size={16} style={{ color: 'var(--cvs-accent-amber)' }} />
+                <span style={{ fontSize: '0.85rem', fontWeight: 800 }}>Vehicle Dynamics & Stability</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCalibrateMount}
+                className="btn btn-ghost"
+                style={{ padding: '3px 8px', fontSize: '0.65rem' }}
+                title="Zero-out dashboard mount orientation tilt"
+              >
+                <Crosshair size={11} /> Calibrate Mount
+              </button>
+            </div>
+
+            {/* Intuitive Stability Status Bar */}
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: sensorState.harshCornering ? 'rgba(244, 63, 94, 0.12)' : 'rgba(16, 185, 129, 0.1)',
+                border: `1px solid ${sensorState.harshCornering ? 'rgba(244, 63, 94, 0.3)' : 'rgba(16, 185, 129, 0.25)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div>
+                <p style={{ fontSize: '0.75rem', fontWeight: 700 }}>
+                  {sensorState.harshCornering ? '⚠ Harsh Cornering Force Detected' : '✓ Cornering Stability: Smooth & Balanced'}
+                </p>
+                <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>
+                  Lateral Force: {(sensorState.lateralAccel / 9.81).toFixed(2)}g (Safe limit: 0.30g)
+                </span>
+              </div>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  color: sensorState.harshCornering ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                }}
+              >
+                {sensorState.harshCornering ? 'HARSH TURN' : 'STABLE'}
+              </span>
+            </div>
+
+            {/* Detailed Sensor Telemetry (Collapsible) */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowImuDetails(!showImuDetails)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--cvs-text-muted)',
+                  fontSize: '0.68rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '2px 0',
+                }}
+              >
+                <span>{showImuDetails ? '▲ Hide Sensor Angles' : '▼ View Gyroscope Angles & Telemetry'}</span>
+              </button>
+
+              {showImuDetails && (
+                <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--glass-border)', fontSize: '0.65rem', fontFamily: 'var(--font-mono)', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                  <div style={{ background: 'rgba(255,255,255,0.02)', padding: '4px 6px', borderRadius: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Yaw Rate: </span>
+                    <span>{sensorState.gyroAlpha?.toFixed(1) || '0.0'}°/s</span>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.02)', padding: '4px 6px', borderRadius: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Pitch / Roll: </span>
+                    <span>{sensorState.pitch?.toFixed(0)}° / {sensorState.roll?.toFixed(0)}°</span>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.02)', padding: '4px 6px', borderRadius: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>GPS Accuracy: </span>
+                    <span>{sensorState.accuracy ? `${Math.round(sensorState.accuracy)}m` : 'Dead-Reckoning'}</span>
+                  </div>
+                  <div style={{ background: 'rgba(255,255,255,0.02)', padding: '4px 6px', borderRadius: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Heading: </span>
+                    <span>{sensorState.heading?.toFixed(0) || '0'}° N</span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Pitch / Roll Horizon & Calibrate Mount Button */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.65rem', color: 'var(--cvs-text-secondary)' }}>
-            <Compass size={13} style={{ color: 'var(--cvs-accent-blue)' }} />
-            <span>Horizon: Pitch {sensorState.pitch?.toFixed(1)}° | Roll {sensorState.roll?.toFixed(1)}°</span>
-          </div>
-          <button
-            onClick={handleCalibrateMount}
-            className="btn btn-ghost"
-            style={{ padding: '3px 8px', fontSize: '0.62rem' }}
-          >
-            <Crosshair size={11} /> Calibrate Mount
-          </button>
-        </div>
+        {/* ==================================================================
+            RIGHT COLUMN: Driver Face & Cabin Safety, Trip Log & SOS
+            ================================================================== */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* Card 3: Driver Attention & Cabin Occupancy Monitor */}
+          <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Camera size={16} style={{ color: 'var(--cvs-accent-amber)' }} />
+                <span style={{ fontSize: '0.85rem', fontWeight: 800 }}>Driver Attention & Cabin Monitor</span>
+              </div>
 
-        {/* Expanded Detailed Coordinates */}
-        {showImuDetails && (
-          <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--glass-border)', fontSize: '0.62rem', fontFamily: 'var(--font-mono)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
-            <span>Lat: {formatCoord(sensorState.lat)}</span>
-            <span>Lon: {formatCoord(sensorState.lon)}</span>
-            <span>Hdg: {sensorState.heading?.toFixed(1)}°</span>
-            <span>Accuracy: {sensorState.accuracy?.toFixed(0) || '—'}m</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (cameraActive) {
+                      stopRealCamera();
+                    } else {
+                      startRealCamera();
+                    }
+                  }}
+                  className="btn"
+                  style={{
+                    padding: '3px 10px',
+                    fontSize: '0.65rem',
+                    borderRadius: '6px',
+                    border: '1px solid',
+                    borderColor: cameraActive ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                    background: cameraActive ? 'rgba(244, 63, 94, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                    color: cameraActive ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                  }}
+                >
+                  {cameraActive ? '■ Stop Camera' : '● Start Camera'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSwitchCameraFacing}
+                  className="btn btn-ghost"
+                  style={{ padding: '3px 8px', fontSize: '0.65rem' }}
+                  title="Switch between front selfie and rear cabin camera"
+                >
+                  {cameraFacing === 'user' ? 'Selfie (DMS)' : 'Cabin / Road'}
+                </button>
+              </div>
+            </div>
+
+            {/* Video Preview Box */}
+            <div
+              style={{
+                position: 'relative',
+                width: '100%',
+                height: '160px',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                background: '#11141a',
+                border: '1px solid var(--glass-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  display: cameraActive ? 'block' : 'none',
+                }}
+              />
+
+              {cameraActive && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    left: '8px',
+                    background: 'rgba(0, 0, 0, 0.65)',
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    fontSize: '0.62rem',
+                    color: 'var(--cvs-safe)',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                  }}
+                >
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--cvs-safe)' }} />
+                  Live Monitor Active ({cameraFacing === 'user' ? 'Driver Face' : 'Cabin'})
+                </div>
+              )}
+
+              {!cameraActive && (
+                <div style={{ textAlign: 'center', padding: '12px' }}>
+                  <Camera size={28} style={{ margin: '0 auto 6px', color: 'var(--cvs-accent-amber)', opacity: 0.8 }} />
+                  <p style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--cvs-text-primary)' }}>Camera Inactive</p>
+                  <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>
+                    Tap below to open your phone camera for driver face and cabin safety
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => startRealCamera()}
+                    className="btn btn-primary"
+                    style={{ marginTop: '8px', padding: '6px 14px', fontSize: '0.72rem', cursor: 'pointer' }}
+                  >
+                    ● Turn On {cameraFacing === 'user' ? 'Front (Driver Face)' : 'Rear (Cabin)'} Camera
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Status 1: Driver Attention */}
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: visionMetrics.isDrowsy || visionMetrics.isDistracted || visionMetrics.phoneDetected
+                  ? 'rgba(244, 63, 94, 0.12)'
+                  : 'rgba(16, 185, 129, 0.1)',
+                border: `1px solid ${
+                  visionMetrics.isDrowsy || visionMetrics.isDistracted || visionMetrics.phoneDetected
+                    ? 'rgba(244, 63, 94, 0.3)'
+                    : 'rgba(16, 185, 129, 0.25)'
+                }`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    background: visionMetrics.isDrowsy || visionMetrics.isDistracted || visionMetrics.phoneDetected
+                      ? 'var(--cvs-critical)'
+                      : 'var(--cvs-safe)',
+                  }}
+                />
+                <div>
+                  <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                    {visionMetrics.isDrowsy
+                      ? '⚠ Fatigue Warning: Driver Appears Drowsy'
+                      : visionMetrics.isDistracted
+                      ? '⚠ Attention Alert: Eyes Off the Road'
+                      : visionMetrics.phoneDetected
+                      ? '⚠ Handheld Phone in Use'
+                      : '✓ Driver Attention: Alert & Focused on Road'}
+                  </p>
+                  <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>
+                    {visionMetrics.isDrowsy
+                      ? 'Prolonged eye closure detected. Take a break.'
+                      : visionMetrics.isDistracted
+                      ? 'Maintain forward driving gaze.'
+                      : visionMetrics.phoneDetected
+                      ? 'Keep both hands on steering wheel.'
+                      : 'Real-time driver monitoring active'}
+                  </span>
+                </div>
+              </div>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  color: visionMetrics.isDrowsy || visionMetrics.isDistracted || visionMetrics.phoneDetected
+                    ? 'var(--cvs-critical)'
+                    : 'var(--cvs-safe)',
+                }}
+              >
+                {visionMetrics.isDrowsy || visionMetrics.isDistracted || visionMetrics.phoneDetected ? 'CAUTION' : 'CLEAR'}
+              </span>
+            </div>
+
+            {/* Status 2: Cabin Capacity */}
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: visionMetrics.isOvercrowded ? 'rgba(244, 63, 94, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                border: `1px solid ${visionMetrics.isOvercrowded ? 'rgba(244, 63, 94, 0.3)' : 'var(--glass-border)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Users size={16} style={{ color: visionMetrics.isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)' }} />
+                <div>
+                  <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                    Cabin Occupancy: {visionMetrics.cabinOccupancy} / 32 Passengers
+                  </p>
+                  <span style={{ fontSize: '0.62rem', color: visionMetrics.isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-text-muted)' }}>
+                    {visionMetrics.isOvercrowded ? '⚠ Exceeds maximum legal seat capacity' : `✓ ${Math.max(0, 32 - visionMetrics.cabinOccupancy)} passenger seats open`}
+                  </span>
+                </div>
+              </div>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 800,
+                  color: visionMetrics.isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                }}
+              >
+                {visionMetrics.isOvercrowded ? 'OVERCROWDED' : 'NORMAL'}
+              </span>
+            </div>
+
+            {/* Collapsible Vision Diagnostics */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowVisionDiagnostics(!showVisionDiagnostics)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--cvs-text-muted)',
+                  fontSize: '0.68rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '2px 0',
+                }}
+              >
+                <span>{showVisionDiagnostics ? '▲ Hide Camera Telemetry' : '▼ View Computer Vision Telemetry (EAR/MAR/Angles)'}</span>
+              </button>
+
+              {showVisionDiagnostics && (
+                <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--glass-border)', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', fontSize: '0.65rem' }}>
+                  <div style={{ padding: '6px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.02)', textAlign: 'center' }}>
+                    <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Eye Aspect (EAR)</p>
+                    <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{visionMetrics.ear?.toFixed(2)}</p>
+                  </div>
+                  <div style={{ padding: '6px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.02)', textAlign: 'center' }}>
+                    <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Mouth Aspect (MAR)</p>
+                    <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{visionMetrics.mar?.toFixed(2)}</p>
+                  </div>
+                  <div style={{ padding: '6px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.02)', textAlign: 'center' }}>
+                    <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Head Yaw</p>
+                    <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{visionMetrics.headPose?.yaw?.toFixed(0)}°</p>
+                  </div>
+                  <div style={{ padding: '6px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.02)', textAlign: 'center' }}>
+                    <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Phone State</p>
+                    <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: visionMetrics.phoneDetected ? 'var(--cvs-critical)' : 'var(--cvs-safe)' }}>
+                      {visionMetrics.phoneDetected ? 'Detected' : 'Clear'}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        )}
+
+          {/* Card 4: Trip Security & Blackbox Ledger */}
+          <div className="glass-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Database size={16} style={{ color: 'var(--cvs-safe)' }} />
+                <span style={{ fontSize: '0.85rem', fontWeight: 800 }}>Trip Security & Fleet Sync</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSyncOutboxNow}
+                disabled={isSyncingOutbox || forceOffline}
+                className="btn btn-ghost"
+                style={{ padding: '3px 8px', fontSize: '0.65rem' }}
+              >
+                <RefreshCw size={11} className={isSyncingOutbox ? 'animate-spin' : ''} />
+                <span>{isSyncingOutbox ? 'Syncing…' : 'Sync Now'}</span>
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '8px', fontSize: '0.72rem' }}>
+              <span>{blackboxStats.totalRecords} Security Events Chained</span>
+              <span style={{ color: blackboxStats.unsyncedCount > 0 ? 'var(--cvs-advisory)' : 'var(--cvs-safe)', fontWeight: 700 }}>
+                {blackboxStats.unsyncedCount > 0 ? `${blackboxStats.unsyncedCount} Queued` : '✓ All Synced'}
+              </span>
+            </div>
+          </div>
+
+          {/* Card 5: Emergency Driver SOS */}
+          <div>
+            <button
+              type="button"
+              onClick={handleTriggerSos}
+              className="btn btn-danger"
+              style={{
+                width: '100%',
+                padding: '14px',
+                fontSize: '0.95rem',
+                fontWeight: 800,
+                letterSpacing: '0.04em',
+                borderRadius: '12px',
+                boxShadow: '0 4px 18px rgba(244, 63, 94, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                cursor: 'pointer',
+              }}
+            >
+              <AlertOctagon size={20} />
+              EMERGENCY DRIVER SOS BEACON
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* ====================================================================
-          5. Local Blackbox & Outbox Drawer (FR-11, FR-12, Stage 5)
+          Demonstration & Scenario Testing (Expandable Viva / Evaluator Drawer)
           ==================================================================== */}
-      <div className="glass-card-sm" style={{ padding: '12px', marginBottom: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Database size={14} style={{ color: 'var(--cvs-accent-cyan)' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Local Tamper-Evident Blackbox Ledger</span>
-          </div>
-          <button
-            onClick={() => setShowOutboxDrawer(!showOutboxDrawer)}
-            style={{ background: 'none', border: 'none', color: 'var(--cvs-text-muted)', cursor: 'pointer', padding: 0 }}
-          >
-            {showOutboxDrawer ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '0.68rem', marginBottom: '8px' }}>
-          <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '6px', borderRadius: '6px', textAlign: 'center' }}>
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Unsynced Outbox</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: blackboxStats.unsyncedCount > 0 ? 'var(--cvs-advisory)' : 'var(--cvs-safe)' }}>
-              {blackboxStats.unsyncedCount} Queued
-            </p>
-          </div>
-          <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '6px', borderRadius: '6px', textAlign: 'center' }}>
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Total Chained</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 800 }}>{blackboxStats.totalRecords} Blocks</p>
-          </div>
-          <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '6px', borderRadius: '6px', textAlign: 'center' }}>
-            <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.58rem' }}>Safety Score</p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--cvs-safe)' }}>
-              {personalSafetyScore.toFixed(0)}/100
-            </p>
-          </div>
-        </div>
-
-        {/* Last SHA-256 Hash Signature */}
-        <div
+      <div className="glass-card-sm" style={{ padding: '12px', marginTop: '8px' }}>
+        <button
+          type="button"
+          onClick={() => setShowTestingTools(!showTestingTools)}
           style={{
-            background: 'rgba(0, 0, 0, 0.3)',
-            padding: '4px 8px',
-            borderRadius: '4px',
-            fontSize: '0.62rem',
-            fontFamily: 'var(--font-mono)',
+            width: '100%',
+            background: 'none',
+            border: 'none',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '8px',
+            color: 'var(--cvs-text-primary)',
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            padding: 0,
           }}
         >
-          <span style={{ color: 'var(--cvs-text-muted)' }}>Last Record Hash:</span>
-          <span style={{ color: 'var(--cvs-accent-cyan)' }}>{blackboxStats.lastRecordHash?.slice(0, 18)}…</span>
-        </div>
-
-        {/* Sync Button */}
-        <button
-          onClick={handleSyncOutboxNow}
-          disabled={isSyncingOutbox || forceOffline}
-          className="btn btn-ghost"
-          style={{ width: '100%', padding: '6px', fontSize: '0.68rem', marginBottom: '8px' }}
-        >
-          <RefreshCw size={12} className={isSyncingOutbox ? 'animate-spin' : ''} />
-          {isSyncingOutbox ? 'Flushing Outbox to Cloud…' : forceOffline ? 'Sync Disabled (Offline Mode)' : 'Flush Outbox Now'}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Zap size={14} style={{ color: 'var(--cvs-accent-amber)' }} />
+            <span>Scenario Testing & Evaluator Demonstration Tools</span>
+          </span>
+          <span style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)' }}>
+            {showTestingTools ? '▲ Close Testing Tools' : '▼ Expand Test Violations'}
+          </span>
         </button>
 
-        {/* Collapsible Record Inspection */}
-        {showOutboxDrawer && (
-          <div style={{ fontSize: '0.62rem', fontFamily: 'var(--font-mono)', borderTop: '1px solid var(--glass-border)', paddingTop: '6px' }}>
-            <p style={{ color: 'var(--cvs-text-muted)', marginBottom: '4px' }}>Recent Blackbox Events:</p>
-            {recentRecords.length === 0 ? (
-              <p style={{ color: 'var(--cvs-text-secondary)', fontStyle: 'italic' }}>No records logged yet this shift.</p>
-            ) : (
-              recentRecords.map((r) => (
-                <div
-                  key={r.id || r.seq_no}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '3px 0',
-                    borderBottom: '1px solid rgba(255,255,255,0.03)',
-                  }}
-                >
-                  <span style={{ color: r.severity === 'CRITICAL' ? 'var(--cvs-critical)' : 'var(--cvs-advisory)' }}>
-                    #{r.seq_no} {r.violation_type}
-                  </span>
-                  <span style={{ color: r.synced ? 'var(--cvs-safe)' : 'var(--cvs-advisory)' }}>
-                    {r.synced ? '✓ Synced' : 'Queued'}
-                  </span>
-                </div>
-              ))
-            )}
+        {showTestingTools && (
+          <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px solid var(--glass-border)' }}>
+            <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', marginBottom: '8px' }}>
+              Trigger real-world road and driver safety scenarios to evaluate detection and alerts:
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => handleInjectDemo('OVERSPEED')}
+                className="btn btn-ghost"
+                style={{ padding: '8px 6px', fontSize: '0.68rem', borderColor: 'rgba(239, 68, 68, 0.4)' }}
+              >
+                🏎️ Curve Overspeed
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInjectDemo('TUNNEL_DROPOUT')}
+                className="btn btn-ghost"
+                style={{ padding: '8px 6px', fontSize: '0.68rem', borderColor: 'rgba(139, 92, 246, 0.4)' }}
+              >
+                🚇 GPS Tunnel (Dead-Reckoning)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInjectDemo('DROWSINESS')}
+                className="btn btn-ghost"
+                style={{ padding: '8px 6px', fontSize: '0.68rem', borderColor: activeVisionScenario === 'DROWSINESS' ? 'var(--cvs-critical)' : 'var(--glass-border)' }}
+              >
+                😴 Driver Drowsiness
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInjectDemo('PHONE_USE')}
+                className="btn btn-ghost"
+                style={{ padding: '8px 6px', fontSize: '0.68rem', borderColor: activeVisionScenario === 'PHONE_USE' ? 'var(--cvs-critical)' : 'var(--glass-border)' }}
+              >
+                📱 Handheld Phone
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInjectDemo('OVERCROWDING')}
+                className="btn btn-ghost"
+                style={{ padding: '8px 6px', fontSize: '0.68rem', borderColor: activeVisionScenario === 'OVERCROWDING' ? 'var(--cvs-critical)' : 'var(--glass-border)' }}
+              >
+                👥 Overcrowding
+              </button>
+              <button
+                type="button"
+                onClick={() => handleInjectDemo('RESET_NORMAL')}
+                className="btn btn-ghost"
+                style={{ padding: '8px 6px', fontSize: '0.68rem', color: 'var(--cvs-safe)', borderColor: 'rgba(16, 185, 129, 0.4)' }}
+              >
+                ✓ Reset to Normal
+              </button>
+            </div>
           </div>
         )}
       </div>
 
-      {/* ====================================================================
-          6. High-Visibility Tactile Manual SOS Button
-          ==================================================================== */}
-      <div style={{ marginTop: '8px' }}>
-        <button
-          onClick={handleTriggerSos}
-          className="btn btn-danger"
-          style={{
-            width: '100%',
-            padding: '14px',
-            fontSize: '0.95rem',
-            fontWeight: 800,
-            letterSpacing: '0.05em',
-            boxShadow: '0 4px 20px rgba(239, 68, 68, 0.4)',
-          }}
-        >
-          <AlertOctagon size={20} />
-          EMERGENCY DRIVER SOS
-        </button>
-      </div>
-        </div>
-      </div>
 
       {/* Footer info */}
       <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>
-        CVS Commercial Driver Edge Companion • SRS Section 10.1 Module
+        Commercial Transport Safety Companion • Real-Time Highway Assistance Active
       </div>
       {/* Driver Registration Modal */}
       {showDriverModal && (

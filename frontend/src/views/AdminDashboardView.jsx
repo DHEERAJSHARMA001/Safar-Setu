@@ -730,7 +730,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <MapPin size={16} style={{ color: 'var(--cvs-accent-blue)' }} />
             <h2 style={{ fontSize: '0.95rem', fontWeight: 700 }}>
-              Live NH44 Hill Route GIS Map (Pre-Cached Menger Curve Geometry)
+              Live NH-44 Transit Route Map & Vehicle Location Tracking
             </h2>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.68rem' }}>

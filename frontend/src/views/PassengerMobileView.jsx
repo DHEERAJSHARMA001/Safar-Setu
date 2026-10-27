@@ -977,15 +977,15 @@ export default function PassengerMobileView({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <CheckCircle2 size={14} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
-                <span>On-Device Driver Monitoring (DMS) evaluates fatigue in RAM without cloud video storage (DPDP Act 2023 compliant).</span>
+                <span>Active Driver Attention & Fatigue Safety Monitoring</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <CheckCircle2 size={14} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
-                <span>Menger Curvature Physics alerts driver before hazardous NH-44 hairpin bends.</span>
+                <span>Automatic Mountain Curve & Safe Speed Advisory Active</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <CheckCircle2 size={14} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
-                <span>Tamper-evident Blackbox cryptographically chains all events with SHA-256 hashes.</span>
+                <span>Certified Digital Incident & Blackbox Recorder Secured</span>
               </div>
             </div>
           </div>
@@ -1187,7 +1187,7 @@ export default function PassengerMobileView({
           color: 'var(--cvs-text-muted)',
         }}
       >
-        CVS Passenger Safety & Crowdsourced Transit Portal • SRS Section 10.2 Module • All Edge AI Computations 100% Privacy Preserving
+        J&K State Transit Passenger Portal • Real-Time Route & Safety Assurance
       </footer>
     </div>
   );

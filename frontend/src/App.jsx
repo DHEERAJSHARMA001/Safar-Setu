@@ -100,24 +100,25 @@ export default function App() {
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '0.95rem', fontWeight: 900, letterSpacing: '-0.02em' }}>
-                  CVS Edge AI
+                <span style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.02em' }}>
+                  CVS Fleet Safety
                 </span>
                 <span
                   style={{
-                    fontSize: '0.6rem',
-                    background: 'rgba(34, 211, 238, 0.15)',
-                    color: 'var(--cvs-accent-cyan)',
-                    padding: '1px 5px',
+                    fontSize: '0.62rem',
+                    background: 'rgba(16, 185, 129, 0.15)',
+                    color: 'var(--cvs-safe)',
+                    padding: '1px 6px',
                     borderRadius: '4px',
                     fontWeight: 700,
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
                   }}
                 >
-                  PWA + Cloud
+                  Live Fleet Network
                 </span>
               </div>
-              <p style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>
-                Commercial Vehicle Safety & Tamper-Evident Blackbox
+              <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                Commercial Transport Safety & Passenger Transit Ecosystem
               </p>
             </div>
           </div>
@@ -140,10 +141,10 @@ export default function App() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '5px',
-                padding: '6px 12px',
+                gap: '6px',
+                padding: '6px 14px',
                 borderRadius: '8px',
-                fontSize: '0.75rem',
+                fontSize: '0.78rem',
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
@@ -151,14 +152,13 @@ export default function App() {
                   activeModule === 'DRIVER'
                     ? 'linear-gradient(135deg, #f59e0b, #d97706)'
                     : 'transparent',
-                color: activeModule === 'DRIVER' ? 'white' : 'var(--cvs-text-secondary)',
+                color: activeModule === 'DRIVER' ? '#15181e' : 'var(--cvs-text-secondary)',
                 boxShadow: activeModule === 'DRIVER' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
                 transition: 'all 0.2s',
               }}
             >
               <Smartphone size={14} />
-              <span>Driver HUD</span>
-              <span style={{ fontSize: '0.6rem', opacity: 0.8 }}>(10.1)</span>
+              <span>Driver Cockpit</span>
             </button>
 
             {/* Module 2: Passenger Transit App */}
@@ -167,10 +167,10 @@ export default function App() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '5px',
-                padding: '6px 12px',
+                gap: '6px',
+                padding: '6px 14px',
                 borderRadius: '8px',
-                fontSize: '0.75rem',
+                fontSize: '0.78rem',
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
@@ -178,14 +178,13 @@ export default function App() {
                   activeModule === 'PASSENGER'
                     ? 'linear-gradient(135deg, var(--cvs-accent-green), #059669)'
                     : 'transparent',
-                color: activeModule === 'PASSENGER' ? 'white' : 'var(--cvs-text-secondary)',
+                color: activeModule === 'PASSENGER' ? '#15181e' : 'var(--cvs-text-secondary)',
                 boxShadow: activeModule === 'PASSENGER' ? '0 2px 10px rgba(16, 185, 129, 0.4)' : 'none',
                 transition: 'all 0.2s',
               }}
             >
               <Users size={14} />
               <span>Passenger App</span>
-              <span style={{ fontSize: '0.6rem', opacity: 0.8 }}>(10.2)</span>
             </button>
 
             {/* Module 3: Fleet & Transport Authority Console */}
@@ -194,25 +193,24 @@ export default function App() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '5px',
-                padding: '6px 12px',
+                gap: '6px',
+                padding: '6px 14px',
                 borderRadius: '8px',
-                fontSize: '0.75rem',
+                fontSize: '0.78rem',
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
                 background:
                   activeModule === 'ADMIN'
-                    ? 'linear-gradient(135deg, #475569, #334155)'
+                    ? 'linear-gradient(135deg, #f59e0b, #d97706)'
                     : 'transparent',
-                color: activeModule === 'ADMIN' ? 'white' : 'var(--cvs-text-secondary)',
-                boxShadow: activeModule === 'ADMIN' ? '0 2px 10px rgba(71, 85, 105, 0.35)' : 'none',
+                color: activeModule === 'ADMIN' ? '#15181e' : 'var(--cvs-text-secondary)',
+                boxShadow: activeModule === 'ADMIN' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
                 transition: 'all 0.2s',
               }}
             >
               <LayoutDashboard size={14} />
-              <span>Fleet Operations</span>
-              <span style={{ fontSize: '0.6rem', opacity: 0.8 }}>(10.3)</span>
+              <span>Fleet Console</span>
             </button>
           </div>
 
