@@ -1,59 +1,66 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   CVS Design System — Root Variables & Global Styles
+   CVS Design System — Root Variables & Global Theme (Aligned with Reference UI)
+   Palette: Forest Pine (#1c2e22), Terracotta (#c05634), Warm Ivory Canvas (#edf1e8),
+            Pure White Cards (#ffffff), Soft Sage Accents (#3d7a53)
    ============================================================================ */
 
 :root {
-  /* Brand palette — Executive Warm Titanium Slate & Burnished Amber (No Black, No Blue) */
-  --cvs-bg-primary: #15181e;
-  --cvs-bg-surface: #1d222b;
-  --cvs-bg-elevated: #262c38;
-  --cvs-bg-glass: rgba(29, 34, 43, 0.95);
+  /* Canvas & Card Surfaces */
+  --cvs-bg-primary: #edf1e8;
+  --cvs-bg-surface: #ffffff;
+  --cvs-bg-elevated: #f5f7f3;
+  --cvs-bg-glass: rgba(255, 255, 255, 0.95);
 
-  --cvs-text-primary: #f9fafb;
-  --cvs-text-secondary: #cbd5e1;
-  --cvs-text-muted: #8e9bb0;
+  /* Deep Forest Pine Sidebar */
+  --cvs-sidebar-bg: #1c2e22;
+  --cvs-sidebar-elevated: #243b2c;
+  --cvs-sidebar-active: #c05634;
+  --cvs-sidebar-text: #cbd8cb;
+  --cvs-sidebar-text-muted: #829986;
 
-  /* Warm Precision Accents — Amber Gold & Burnished Titanium */
-  --cvs-accent-blue: #f59e0b;
-  --cvs-accent-cyan: #fbbf24;
-  --cvs-accent-green: #10b981;
-  --cvs-accent-amber: #f59e0b;
-  --cvs-accent-red: #f43f5e;
-  --cvs-accent-purple: #8b5cf6;
+  /* Typography Colors */
+  --cvs-text-primary: #1b2e22;
+  --cvs-text-secondary: #516454;
+  --cvs-text-muted: #7e9182;
+
+  /* Accents */
+  --cvs-accent-terracotta: #c05634;
+  --cvs-accent-terracotta-hover: #a84729;
+  --cvs-accent-green: #2e7d44;
+  --cvs-accent-amber: #d97706;
+  --cvs-accent-red: #c0392b;
+  --cvs-accent-blue: #3b82f6;
 
   /* Safety Status Colors */
-  --cvs-safe: #10b981;
-  --cvs-advisory: #f59e0b;
-  --cvs-critical: #f43f5e;
-  --cvs-dead-reckoning: #8b5cf6;
+  --cvs-safe: #2e7d44;
+  --cvs-advisory: #d97706;
+  --cvs-critical: #c0392b;
+  --cvs-dead-reckoning: #7c3aed;
 
   /* Sensor Mode Indicators */
-  --cvs-gps-locked: #10b981;
-  --cvs-imu-dr: #f59e0b;
-  --cvs-simulation: #d97706;
-  --cvs-offline: #64748b;
+  --cvs-gps-locked: #2e7d44;
+  --cvs-imu-dr: #d97706;
+  --cvs-simulation: #c05634;
+  --cvs-offline: #7e9182;
 
-  /* Micro-Borders & Elevation */
-  --glass-blur: 16px;
-  --glass-border: rgba(255, 255, 255, 0.1);
-
-  /* Subtle Warm Shadows */
-  --shadow-glow-green: 0 4px 16px rgba(16, 185, 129, 0.25);
-  --shadow-glow-red: 0 4px 16px rgba(244, 63, 94, 0.25);
-  --shadow-glow-amber: 0 4px 16px rgba(245, 158, 11, 0.25);
-  --shadow-glow-blue: 0 4px 16px rgba(217, 119, 6, 0.2);
+  /* Borders & Shadows */
+  --cvs-border: #e2e6de;
+  --cvs-border-subtle: #ebefe7;
+  --cvs-shadow-sm: 0 1px 3px rgba(27, 46, 34, 0.05);
+  --cvs-shadow-md: 0 4px 12px rgba(27, 46, 34, 0.08);
+  --cvs-shadow-lg: 0 10px 25px rgba(27, 46, 34, 0.12);
 
   /* Typography */
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* Spacing */
-  --radius-sm: 6px;
+  --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
 }
 
 /* ============================================================================
@@ -78,7 +85,7 @@ body {
   font-family: var(--font-sans);
   background: var(--cvs-bg-primary);
   color: var(--cvs-text-primary);
-  line-height: 1.6;
+  line-height: 1.5;
   min-height: 100dvh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
@@ -92,53 +99,53 @@ body {
 }
 
 /* ============================================================================
-   Glassmorphism Utilities
+   Card & Panel Utilities
    ============================================================================ */
 
-.glass-card {
-  background: var(--cvs-bg-glass);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  border: 1px solid var(--glass-border);
+.glass-card,
+.cvs-card {
+  background: var(--cvs-bg-surface);
+  border: 1px solid var(--cvs-border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--cvs-shadow-sm);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.glass-card-sm {
-  background: var(--cvs-bg-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
+.cvs-card:hover {
+  box-shadow: var(--cvs-shadow-md);
+}
+
+.glass-card-sm,
+.cvs-card-sm {
+  background: var(--cvs-bg-surface);
+  border: 1px solid var(--cvs-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--cvs-shadow-sm);
 }
 
 /* ============================================================================
-   Sensor Status Indicator Animations
+   Animations
    ============================================================================ */
 
 @keyframes pulse-green {
-  0%, 100% { box-shadow: 0 0 4px var(--cvs-safe); }
-  50% { box-shadow: 0 0 16px var(--cvs-safe), 0 0 32px rgba(16, 185, 129, 0.2); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 125, 68, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(46, 125, 68, 0); }
 }
 
 @keyframes pulse-amber {
-  0%, 100% { box-shadow: 0 0 4px var(--cvs-advisory); }
-  50% { box-shadow: 0 0 16px var(--cvs-advisory), 0 0 32px rgba(245, 158, 11, 0.2); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(217, 119, 6, 0); }
 }
 
 @keyframes pulse-red {
-  0%, 100% { box-shadow: 0 0 4px var(--cvs-critical); }
-  50% { box-shadow: 0 0 20px var(--cvs-critical), 0 0 40px rgba(239, 68, 68, 0.3); }
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.5); }
+  50% { box-shadow: 0 0 0 8px rgba(192, 57, 43, 0); }
 }
 
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -146,13 +153,8 @@ body {
   }
 }
 
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
 .animate-fade-in-up {
-  animation: fade-in-up 0.4s ease-out both;
+  animation: fade-in-up 0.3s ease-out both;
 }
 
 .animate-pulse-green {
@@ -176,104 +178,58 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 20px;
+  padding: 8px 16px;
   border-radius: var(--radius-md);
   font-weight: 600;
-  font-size: 0.875rem;
-  letter-spacing: 0.025em;
+  font-size: 0.825rem;
   cursor: pointer;
   border: none;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
 
 .btn:active {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--cvs-accent-amber), #d97706);
-  color: #15181e;
+  background: var(--cvs-accent-terracotta);
+  color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.25);
+  box-shadow: 0 2px 6px rgba(192, 86, 52, 0.28);
 }
 
 .btn-primary:hover {
-  box-shadow: 0 6px 25px rgba(245, 158, 11, 0.35);
-  transform: translateY(-1px);
+  background: var(--cvs-accent-terracotta-hover);
+  box-shadow: 0 4px 10px rgba(192, 86, 52, 0.38);
 }
 
 .btn-danger {
-  background: linear-gradient(135deg, var(--cvs-accent-red), #dc2626);
-  color: white;
-  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+  background: var(--cvs-accent-red);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(192, 57, 43, 0.3);
 }
 
 .btn-success {
-  background: linear-gradient(135deg, var(--cvs-accent-green), #059669);
-  color: white;
-  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+  background: var(--cvs-accent-green);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(46, 125, 68, 0.3);
 }
 
 .btn-ghost {
-  background: transparent;
-  color: var(--cvs-text-secondary);
-  border: 1px solid var(--glass-border);
+  background: #ffffff;
+  color: var(--cvs-text-primary);
+  border: 1px solid var(--cvs-border);
 }
 
 .btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--cvs-text-primary);
+  background: var(--cvs-bg-elevated);
+  border-color: #d5dbd1;
 }
 
 /* ============================================================================
-   Speed HUD Gauges
-   ============================================================================ */
-
-.speed-gauge {
-  position: relative;
-  width: 160px;
-  height: 160px;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 135deg,
-    var(--cvs-bg-elevated) 0deg,
-    var(--cvs-bg-elevated) 270deg,
-    transparent 270deg
-  );
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.speed-gauge-inner {
-  width: 130px;
-  height: 130px;
-  border-radius: 50%;
-  background: var(--cvs-bg-primary);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.speed-value {
-  font-family: var(--font-mono);
-  font-size: 2.5rem;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.speed-unit {
-  font-size: 0.7rem;
-  color: var(--cvs-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-}
-
-/* ============================================================================
-   Sensor Mode Badge
+   Sensor Mode Badges
    ============================================================================ */
 
 .sensor-badge {
@@ -282,10 +238,9 @@ body {
   gap: 6px;
   padding: 4px 12px;
   border-radius: 100px;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
 }
 
 .sensor-badge .dot {
@@ -295,50 +250,32 @@ body {
 }
 
 .sensor-badge--gps {
-  background: rgba(16, 185, 129, 0.15);
-  color: var(--cvs-gps-locked);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: #eaf3ec;
+  color: var(--cvs-safe);
+  border: 1px solid #c7decb;
 }
-.sensor-badge--gps .dot { background: var(--cvs-gps-locked); animation: pulse-green 2s infinite; }
+.sensor-badge--gps .dot { background: var(--cvs-safe); animation: pulse-green 2s infinite; }
 
 .sensor-badge--dr {
-  background: rgba(245, 158, 11, 0.15);
-  color: var(--cvs-imu-dr);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: #fef3c7;
+  color: var(--cvs-advisory);
+  border: 1px solid #fde68a;
 }
-.sensor-badge--dr .dot { background: var(--cvs-imu-dr); animation: pulse-amber 1.5s infinite; }
+.sensor-badge--dr .dot { background: var(--cvs-advisory); animation: pulse-amber 1.5s infinite; }
 
 .sensor-badge--sim {
-  background: rgba(217, 119, 6, 0.15);
-  color: var(--cvs-simulation);
-  border: 1px solid rgba(217, 119, 6, 0.3);
+  background: #fcedea;
+  color: var(--cvs-accent-terracotta);
+  border: 1px solid #f9d4cd;
 }
-.sensor-badge--sim .dot { background: var(--cvs-simulation); animation: pulse-green 3s infinite; }
+.sensor-badge--sim .dot { background: var(--cvs-accent-terracotta); }
 
 .sensor-badge--offline {
-  background: rgba(100, 116, 139, 0.15);
-  color: var(--cvs-offline);
-  border: 1px solid rgba(100, 116, 139, 0.3);
+  background: #f1f3f0;
+  color: var(--cvs-text-muted);
+  border: 1px solid var(--cvs-border);
 }
-.sensor-badge--offline .dot { background: var(--cvs-offline); }
-
-/* ============================================================================
-   Mobile Responsive Layout
-   ============================================================================ */
-
-@media (max-width: 640px) {
-  .speed-gauge {
-    width: 120px;
-    height: 120px;
-  }
-  .speed-gauge-inner {
-    width: 100px;
-    height: 100px;
-  }
-  .speed-value {
-    font-size: 2rem;
-  }
-}
+.sensor-badge--offline .dot { background: var(--cvs-text-muted); }
 
 /* ============================================================================
    Scrollbar Styling
@@ -352,42 +289,44 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: #ccd4c9;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: #adb9a9;
 }
 
 /* ============================================================================
-   Leaflet Map Overrides (dark theme)
+   Leaflet Map Warm Theming (Clean Light/Parchment Style Matching Image)
    ============================================================================ */
 
 .leaflet-container {
-  background: var(--cvs-bg-primary) !important;
-  border-radius: var(--radius-lg);
+  background: #e8eee4 !important;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans) !important;
 }
 
 .leaflet-control-zoom a {
-  background: var(--cvs-bg-elevated) !important;
+  background: #ffffff !important;
   color: var(--cvs-text-primary) !important;
-  border-color: var(--glass-border) !important;
+  border-color: var(--cvs-border) !important;
 }
 
 .leaflet-popup-content-wrapper {
-  background: var(--cvs-bg-surface) !important;
+  background: #ffffff !important;
   color: var(--cvs-text-primary) !important;
   border-radius: var(--radius-md) !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
+  border: 1px solid var(--cvs-border) !important;
 }
 
 .leaflet-popup-tip {
-  background: var(--cvs-bg-surface) !important;
+  background: #ffffff !important;
 }
 
-
-/* OpenStreetMap Dark Mode Tile Filter (Zero API Key Required) */
+/* Natural Light Map Tile Filter (Soft Warm Tone) */
 .dark-map-tiles,
-.leaflet-tile-pane img.dark-map-tiles {
-  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(180deg) saturate(0.12) brightness(0.78) !important;
+.warm-map-tiles,
+.leaflet-tile-pane img {
+  filter: sepia(0.12) contrast(1.04) brightness(0.98) saturate(0.92) !important;
 }

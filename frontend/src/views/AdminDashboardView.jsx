@@ -34,7 +34,14 @@ import { Chart as ChartJS, registerables } from 'chart.js';
 // Register all Chart.js components and controllers (including BarController & DoughnutController)
 ChartJS.register(...registerables);
 
-export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
+export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', initialTab = 'FLEET' }) {
+  // Navigation Tab inside Fleet Console: 'FLEET' | 'MAP' | 'VERIFY' | 'EVIDENCE'
+  const [activeTab, setActiveTab] = useState(initialTab || 'FLEET');
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
+
   // 1. Role State: FLEET_OPERATOR vs TRANSPORT_AUTHORITY
   const [activeRole, setActiveRole] = useState('FLEET_OPERATOR'); // 'FLEET_OPERATOR' | 'TRANSPORT_AUTHORITY'
 
@@ -550,99 +557,108 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
   });
 
   return (
-    <div style={{ padding: '16px', maxWidth: '1440px', margin: '0 auto', color: 'var(--cvs-text-primary)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', maxWidth: '1400px', margin: '0 auto', color: 'var(--cvs-text-primary)' }}>
       {/* ====================================================================
-          1. Header & Top-Level Role Toggle (SRS 10.3)
+          SUB-HEADER CONTROLS & VIEW TABS
           ==================================================================== */}
-      <header
+      <div
+        className="cvs-card"
         style={{
+          padding: '12px 18px',
           display: 'flex',
-          flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
           gap: '12px',
-          marginBottom: '16px',
-          paddingBottom: '14px',
-          borderBottom: '1px solid var(--glass-border)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
+        {/* Left: View Switcher Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button
+            onClick={() => setActiveTab('FLEET')}
             style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '10px',
-              background: activeRole === 'TRANSPORT_AUTHORITY' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(59, 130, 246, 0.2)',
-              border: `1px solid ${activeRole === 'TRANSPORT_AUTHORITY' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(59, 130, 246, 0.4)'}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              padding: '6px 14px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: activeTab === 'FLEET' ? 700 : 500,
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: activeTab === 'FLEET' ? 'var(--cvs-accent-terracotta)' : 'var(--cvs-bg-elevated)',
+              color: activeTab === 'FLEET' ? '#ffffff' : 'var(--cvs-text-primary)',
+              transition: 'all 0.18s ease',
             }}
           >
-            <Shield size={22} style={{ color: activeRole === 'TRANSPORT_AUTHORITY' ? 'var(--cvs-critical)' : 'var(--cvs-accent-cyan)' }} />
-          </div>
-          <div>
-            <h1 style={{ fontSize: '1.2rem', fontWeight: 800, lineHeight: 1.2 }}>
-              {activeRole === 'TRANSPORT_AUTHORITY'
-                ? 'J&K Transport Department & Traffic Police Enforcement Console'
-                : 'Commercial Fleet Operations Center — NH44 Mountain Corridor'}
-            </h1>
-            <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
-              Real-Time GIS Curve Physics • Cryptographic Blackbox Ledger • DPDP Act 2023 Audit Trail
-            </p>
-          </div>
+            Fleet Overview
+          </button>
+
+          <button
+            onClick={() => setActiveTab('MAP')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: activeTab === 'MAP' ? 700 : 500,
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: activeTab === 'MAP' ? 'var(--cvs-accent-terracotta)' : 'var(--cvs-bg-elevated)',
+              color: activeTab === 'MAP' ? '#ffffff' : 'var(--cvs-text-primary)',
+              transition: 'all 0.18s ease',
+            }}
+          >
+            Live GIS Route Map
+          </button>
+
+          <button
+            onClick={() => setActiveTab('VERIFY')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: activeTab === 'VERIFY' ? 700 : 500,
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: activeTab === 'VERIFY' ? 'var(--cvs-accent-terracotta)' : 'var(--cvs-bg-elevated)',
+              color: activeTab === 'VERIFY' ? '#ffffff' : 'var(--cvs-text-primary)',
+              transition: 'all 0.18s ease',
+            }}
+          >
+            Ledger Verifier
+          </button>
         </div>
 
-        {/* Role Toggle Switch & WebSocket Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {/* WebSocket Status */}
+        {/* Right: Role Switch & Reset Demo & Live Pulse */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {/* WebSocket Pulse */}
           <div
             style={{
-              padding: '4px 10px',
-              borderRadius: '100px',
-              fontSize: '0.68rem',
               display: 'flex',
               alignItems: 'center',
               gap: '6px',
-              background: wsConnected ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              border: `1px solid ${wsConnected ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-              color: wsConnected ? 'var(--cvs-safe)' : 'var(--cvs-critical)',
+              fontSize: '0.68rem',
+              fontWeight: 600,
+              color: wsConnected ? '#2e7d44' : '#c0392b',
+              padding: '4px 8px',
+              borderRadius: '100px',
+              backgroundColor: wsConnected ? '#eaf3ec' : '#fee2e2',
             }}
           >
-            <span
-              style={{
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                background: wsConnected ? 'var(--cvs-safe)' : 'var(--cvs-critical)',
-                animation: wsConnected ? 'pulse-green 2s infinite' : 'none',
-              }}
-            />
-            <span>{wsConnected ? `Live Stream: Connected (${liveWsCount})` : 'WebSocket Reconnecting'}</span>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: wsConnected ? '#2e7d44' : '#c0392b' }} />
+            <span>{wsConnected ? `Live Feed (${liveWsCount})` : 'Reconnecting'}</span>
           </div>
 
-          {/* Role Toggle Buttons */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'rgba(0, 0, 0, 0.4)',
-              padding: '3px',
-              borderRadius: '8px',
-              border: '1px solid var(--glass-border)',
-            }}
-          >
+          {/* Role Toggle */}
+          <div style={{ display: 'flex', backgroundColor: 'var(--cvs-bg-elevated)', padding: '2px', borderRadius: '8px', border: '1px solid var(--cvs-border)' }}>
             <button
               onClick={() => setActiveRole('FLEET_OPERATOR')}
               style={{
-                padding: '6px 12px',
+                padding: '4px 10px',
                 borderRadius: '6px',
-                fontSize: '0.72rem',
+                fontSize: '0.7rem',
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
-                background: activeRole === 'FLEET_OPERATOR' ? '#d97706' : 'transparent',
-                color: activeRole === 'FLEET_OPERATOR' ? 'white' : 'var(--cvs-text-muted)',
-                transition: 'all 0.2s',
+                backgroundColor: activeRole === 'FLEET_OPERATOR' ? 'var(--cvs-accent-terracotta)' : 'transparent',
+                color: activeRole === 'FLEET_OPERATOR' ? '#ffffff' : 'var(--cvs-text-secondary)',
               }}
             >
               Fleet Operator
@@ -650,168 +666,561 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
             <button
               onClick={() => setActiveRole('TRANSPORT_AUTHORITY')}
               style={{
-                padding: '6px 12px',
+                padding: '4px 10px',
                 borderRadius: '6px',
-                fontSize: '0.72rem',
+                fontSize: '0.7rem',
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
-                background: activeRole === 'TRANSPORT_AUTHORITY' ? 'var(--cvs-critical)' : 'transparent',
-                color: activeRole === 'TRANSPORT_AUTHORITY' ? 'white' : 'var(--cvs-text-muted)',
-                transition: 'all 0.2s',
+                backgroundColor: activeRole === 'TRANSPORT_AUTHORITY' ? '#c0392b' : 'transparent',
+                color: activeRole === 'TRANSPORT_AUTHORITY' ? '#ffffff' : 'var(--cvs-text-secondary)',
               }}
             >
               Transport Authority
             </button>
           </div>
 
-          {/* Reset Demo Button */}
           <button
             onClick={handleResetDemoFleet}
             disabled={isResettingDemo}
             className="btn btn-ghost"
-            style={{ padding: '6px 10px', fontSize: '0.7rem' }}
-            title="Reset fleet database to initial pristine state"
+            style={{ padding: '5px 10px', fontSize: '0.68rem' }}
+            title="Reset database to demo clean state"
           >
             <RotateCcw size={12} className={isResettingDemo ? 'animate-spin' : ''} />
             Reset Demo
           </button>
         </div>
-      </header>
-
-      {/* ====================================================================
-          2. Top Metrics Bar
-          ==================================================================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', marginBottom: '16px' }}>
-        <div className="glass-card-sm" style={{ padding: '12px' }}>
-          <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>ACTIVE MONITORED FLEET</p>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-            <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{vehicles.length}</span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--cvs-safe)' }}>Commercial Buses Online</span>
-          </div>
-        </div>
-
-        <div className="glass-card-sm" style={{ padding: '12px' }}>
-          <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>LOGGED BLACKBOX VIOLATIONS</p>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-            <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--cvs-advisory)' }}>
-              {violations.length}
-            </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>Events in Ledger</span>
-          </div>
-        </div>
-
-        <div className="glass-card-sm" style={{ padding: '12px' }}>
-          <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>OFFLINE LATE-SYNC DETECTIONS</p>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-            <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--cvs-accent-cyan)' }}>
-              {violations.filter((v) => v.arrived_late).length}
-            </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>Mountain Tunnel Queue Flushes</span>
-          </div>
-        </div>
-
-        <div className="glass-card-sm" style={{ padding: '12px' }}>
-          <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>DPDP COMPLIANCE AUDIT ENTRIES</p>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '4px' }}>
-            <span style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--cvs-safe)' }}>
-              {auditLogs.length}
-            </span>
-            <span style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>Audited Access Events</span>
-          </div>
-        </div>
       </div>
 
       {/* ====================================================================
-          3. Live Leaflet GIS Fleet Map & NH-44 Curve Physics
+          TAB 1: FLEET OVERVIEW (Matches Bottom-Right Mockup in Image)
           ==================================================================== */}
-      <div className="glass-card" style={{ padding: '14px', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <MapPin size={16} style={{ color: 'var(--cvs-accent-blue)' }} />
-            <h2 style={{ fontSize: '0.95rem', fontWeight: 700 }}>
-              Live NH-44 Transit Route Map & Vehicle Location Tracking
-            </h2>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.68rem' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '10px', height: '4px', background: '#ef4444', display: 'inline-block' }} /> Hairpins (R &lt; 35m)
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '10px', height: '4px', background: '#f59e0b', display: 'inline-block' }} /> Moderate Curves
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }} /> Active GPS Bus
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#8b5cf6', display: 'inline-block' }} /> Tunnel IMU-DR Bus
-            </span>
-            <button
-              onClick={() => {
-                const marker = vehicleMarkersRef.current[activeVehicleReg];
-                if (marker && mapInstanceRef.current) {
-                  mapInstanceRef.current.setView(marker.getLatLng(), 15, { animate: true });
-                } else if (mapInstanceRef.current) {
-                  // Fallback: search vehicles array
-                  const v = vehicles.find((x) => x.registration === activeVehicleReg);
-                  if (v && v.current_lat && v.current_lon) {
-                    mapInstanceRef.current.setView([v.current_lat, v.current_lon], 15, { animate: true });
-                  }
-                }
-              }}
-              style={{
-                background: 'rgba(245, 158, 11, 0.15)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
-                color: '#fbbf24',
-                borderRadius: '6px',
-                padding: '2px 8px',
-                fontSize: '0.62rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                marginLeft: '8px',
-              }}
-              title="Pan and zoom map to the currently selected vehicle's live coordinates"
-            >
-              <Crosshair size={12} />
-              <span>Center on {activeVehicleReg}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Leaflet Map Canvas */}
-        <div
-          ref={mapContainerRef}
-          style={{
-            width: '100%',
-            height: '340px',
-            borderRadius: '12px',
-            border: '1px solid var(--glass-border)',
-            overflow: 'hidden',
-          }}
-        />
-      </div>
-
-      {/* ====================================================================
-          4. Two-Column Layout: Cryptographic Verifier & Real-Time Alert Feed
-          ==================================================================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-        {/* Left Column: Cryptographic Blackbox Verifier Panel (FR-11) */}
-        <div className="glass-card" style={{ padding: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Database size={18} style={{ color: 'var(--cvs-accent-cyan)' }} />
+      {activeTab === 'FLEET' && (
+        <>
+          {/* 4 TOP KPI CARDS */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+            {/* KPI 1: Total Fleet */}
+            <div className="cvs-card" style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#fef3c7',
+                  color: '#d97706',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Layers size={22} />
+              </div>
               <div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 800 }}>Cryptographic Hash-Chain Verifier</h3>
-                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-                  Tamper-evident verification for vehicle: <strong>{activeVehicleReg}</strong>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Total Fleet</p>
+                <p style={{ fontSize: '1.6rem', fontWeight: 900, fontFamily: 'var(--font-mono)', lineHeight: 1.1 }}>
+                  {vehicles.length || 5}
+                </p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>Active Vehicles</p>
+              </div>
+            </div>
+
+            {/* KPI 2: Active Drivers */}
+            <div className="cvs-card" style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#fef3c7',
+                  color: '#d97706',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Users size={22} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Active Drivers</p>
+                <p style={{ fontSize: '1.6rem', fontWeight: 900, fontFamily: 'var(--font-mono)', lineHeight: 1.1 }}>
+                  {drivers.length || 5}
+                </p>
+                <p style={{ fontSize: '0.65rem', color: '#2e7d44', fontWeight: 700, marginTop: '2px' }}>On Duty</p>
+              </div>
+            </div>
+
+            {/* KPI 3: Safety Score Avg */}
+            <div className="cvs-card" style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#eaf3ec',
+                  color: '#2e7d44',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Shield size={22} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Safety Score (Avg.)</p>
+                <p style={{ fontSize: '1.6rem', fontWeight: 900, fontFamily: 'var(--font-mono)', color: '#2e7d44', lineHeight: 1.1 }}>
+                  83.2 <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>/ 100</span>
+                </p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-secondary)', fontWeight: 600, marginTop: '2px' }}>Grade A</p>
+              </div>
+            </div>
+
+            {/* KPI 4: Compliance */}
+            <div className="cvs-card" style={{ padding: '16px 18px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: '#fef3c7',
+                  color: '#d97706',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <FileText size={22} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Compliance</p>
+                <p style={{ fontSize: '1.6rem', fontWeight: 900, fontFamily: 'var(--font-mono)', lineHeight: 1.1 }}>
+                  {violations.length || 4}
+                </p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>Events Logged</p>
+              </div>
+            </div>
+          </div>
+
+          {/* MIDDLE SECTION: Fleet Overview Table (Left) + Safety & Compliance Chart (Right) */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            {/* Fleet Overview Table */}
+            <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Layers size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                    Fleet Overview
+                  </h3>
+                </div>
+
+                <select
+                  style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    backgroundColor: 'var(--cvs-bg-elevated)',
+                    border: '1px solid var(--cvs-border)',
+                    borderRadius: '6px',
+                    padding: '3px 8px',
+                    outline: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <option>All Vehicles</option>
+                  <option>On Route Only</option>
+                  <option>Idle Only</option>
+                </select>
+              </div>
+
+              {/* Table */}
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--cvs-border)', color: 'var(--cvs-text-muted)', textAlign: 'left' }}>
+                      <th style={{ padding: '8px 10px', fontWeight: 600 }}>Vehicle</th>
+                      <th style={{ padding: '8px 10px', fontWeight: 600 }}>Driver</th>
+                      <th style={{ padding: '8px 10px', fontWeight: 600 }}>Status</th>
+                      <th style={{ padding: '8px 10px', fontWeight: 600, textAlign: 'right' }}>Safety Score</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { reg: 'JK02-1234', driver: 'Ramesh Kumar', status: 'On Route', score: 93 },
+                      { reg: 'JK01-2010', driver: 'Suresh Singh', status: 'On Route', score: 92 },
+                      { reg: 'JK14-2012', driver: 'Akhil Raina', status: 'Idle', score: 51 },
+                      { reg: 'JK17-2405', driver: 'Vikram Sharma', status: 'On Route', score: 61 },
+                      { reg: 'JK10-7040', driver: 'Deepak Sharma', status: 'On Route', score: 90 },
+                    ].map((row, idx) => (
+                      <tr
+                        key={idx}
+                        style={{
+                          borderBottom: '1px solid var(--cvs-border-subtle)',
+                          cursor: 'pointer',
+                          transition: 'background-color 0.15s ease',
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--cvs-bg-elevated)')}
+                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
+                        onClick={() => {
+                          setActiveVehicleReg(row.reg);
+                          verifyChain(row.reg);
+                        }}
+                      >
+                        <td style={{ padding: '10px', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+                          {row.reg}
+                        </td>
+                        <td style={{ padding: '10px', color: 'var(--cvs-text-secondary)' }}>
+                          {row.driver}
+                        </td>
+                        <td style={{ padding: '10px' }}>
+                          <span
+                            style={{
+                              fontSize: '0.67rem',
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: '100px',
+                              backgroundColor: row.status === 'On Route' ? '#fef3c7' : '#f5f7f3',
+                              color: row.status === 'On Route' ? '#d97706' : '#7e9182',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}
+                          >
+                            <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: row.status === 'On Route' ? '#d97706' : '#7e9182' }} />
+                            {row.status}
+                          </span>
+                        </td>
+                        <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, fontFamily: 'var(--font-mono)' }}>
+                          <span style={{ color: row.score >= 80 ? '#2e7d44' : row.score >= 60 ? '#d97706' : '#c0392b' }}>
+                            {row.score}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Safety & Compliance Doughnut Chart Card */}
+            <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Activity size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                  Safety & Compliance
+                </h3>
+              </div>
+
+              {/* Doughnut Chart Display */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', gap: '16px', padding: '12px 0' }}>
+                <div style={{ position: 'relative', width: '130px', height: '130px' }}>
+                  <svg width="130" height="130" viewBox="0 0 130 130">
+                    <circle cx="65" cy="65" r="50" fill="none" stroke="#e2e6de" strokeWidth="16" />
+                    {/* Safe segment: 80% */}
+                    <circle
+                      cx="65"
+                      cy="65"
+                      r="50"
+                      fill="none"
+                      stroke="#c05634"
+                      strokeWidth="16"
+                      strokeDasharray="314"
+                      strokeDashoffset="62.8"
+                      strokeLinecap="round"
+                      transform="rotate(-90 65 65)"
+                    />
+                    {/* Attention segment: 20% */}
+                    <circle
+                      cx="65"
+                      cy="65"
+                      r="50"
+                      fill="none"
+                      stroke="#d97706"
+                      strokeWidth="16"
+                      strokeDasharray="314"
+                      strokeDashoffset="251.2"
+                      strokeLinecap="round"
+                      transform="rotate(198 65 65)"
+                    />
+                  </svg>
+                  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <span style={{ fontSize: '1.8rem', fontWeight: 900, lineHeight: 1, fontFamily: 'var(--font-mono)' }}>5</span>
+                    <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>Total Vehicles</span>
+                  </div>
+                </div>
+
+                {/* Legends */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.74rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c05634' }} />
+                    <span style={{ color: 'var(--cvs-text-secondary)' }}>Safe:</span>
+                    <strong style={{ marginLeft: 'auto' }}>4</strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#d97706' }} />
+                    <span style={{ color: 'var(--cvs-text-secondary)' }}>Attention:</span>
+                    <strong style={{ marginLeft: 'auto' }}>1</strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c0392b' }} />
+                    <span style={{ color: 'var(--cvs-text-secondary)' }}>Critical:</span>
+                    <strong style={{ marginLeft: 'auto' }}>0</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* BOTTOM SECTION: Recent Alerts Feed (Left) + Quick Actions (Right) */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            {/* Recent Alerts Feed */}
+            <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <AlertTriangle size={18} style={{ color: '#d97706' }} />
+                  <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                    Recent Alerts
+                  </h3>
+                </div>
+                <button
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--cvs-accent-terracotta)',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  View All
+                </button>
+              </div>
+
+              {/* Alerts List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: 'var(--cvs-bg-elevated)', borderRadius: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#d97706' }} />
+                    <div>
+                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+                        Harsh Braking Reported
+                      </p>
+                      <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                        JK14-2012 • 08:17 AM
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.65rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '100px',
+                      backgroundColor: '#fef3c7',
+                      color: '#d97706',
+                    }}
+                  >
+                    Medium
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', backgroundColor: 'var(--cvs-bg-elevated)', borderRadius: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c0392b' }} />
+                    <div>
+                      <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+                        Over-speeding
+                      </p>
+                      <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                        JK14-2012 • 09:12 AM
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.65rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '100px',
+                      backgroundColor: '#fef3c7',
+                      color: '#d97706',
+                    }}
+                  >
+                    Medium
+                  </span>
+                </div>
+
+                {violations.slice(0, 2).map((v) => (
+                  <div
+                    key={v.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 12px',
+                      backgroundColor: 'var(--cvs-bg-elevated)',
+                      borderRadius: '10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '50%',
+                          backgroundColor: v.severity === 'CRITICAL' ? '#c0392b' : '#d97706',
+                        }}
+                      />
+                      <div>
+                        <p style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+                          {v.violation_type.replace('_', ' ')}
+                        </p>
+                        <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                          {v.vehicle?.registration || activeVehicleReg} • {new Date(v.timestamp_device).toLocaleTimeString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => handleOpenEvidenceModal(v)}
+                      style={{
+                        background: 'transparent',
+                        border: '1px solid var(--cvs-border)',
+                        borderRadius: '6px',
+                        padding: '2px 8px',
+                        fontSize: '0.65rem',
+                        fontWeight: 700,
+                        color: 'var(--cvs-text-secondary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      View Evidence
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Quick Actions Card */}
+            <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Zap size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                  Quick Actions
+                </h3>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+                <button
+                  onClick={() => setActiveTab('MAP')}
+                  className="btn btn-primary"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <MapPin size={16} />
+                  <span>Live Track All</span>
+                </button>
+
+                <button
+                  onClick={handleExportCsv}
+                  className="btn btn-ghost"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <Download size={16} />
+                  <span>Export Report</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ====================================================================
+          TAB 2: FULL LIVE GIS ROUTE MAP
+          ==================================================================== */}
+      {activeTab === 'MAP' && (
+        <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MapPin size={20} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+              <div>
+                <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>NH-44 Full Fleet Live Tracking Map</h3>
+                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
+                  Real-time GPS & Dead-Reckoning positions with mountain curve safety overlays
                 </p>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <button
+                onClick={() => {
+                  const marker = vehicleMarkersRef.current[activeVehicleReg];
+                  if (marker && mapInstanceRef.current) {
+                    mapInstanceRef.current.setView(marker.getLatLng(), 15, { animate: true });
+                  }
+                }}
+                className="btn btn-ghost"
+                style={{ padding: '6px 12px', fontSize: '0.72rem' }}
+              >
+                <Crosshair size={13} />
+                <span>Center on {activeVehicleReg}</span>
+              </button>
+
+              <button onClick={() => setActiveTab('FLEET')} className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.72rem' }}>
+                Back to Dashboard
+              </button>
+            </div>
+          </div>
+
+          <div
+            ref={mapContainerRef}
+            style={{
+              width: '100%',
+              height: '520px',
+              borderRadius: '14px',
+              border: '1px solid var(--cvs-border)',
+              overflow: 'hidden',
+            }}
+          />
+        </div>
+      )}
+
+      {/* ====================================================================
+          TAB 3: CRYPTOGRAPHIC HASH CHAIN VERIFIER (SRS FR-11)
+          ==================================================================== */}
+      {activeTab === 'VERIFY' && (
+        <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Database size={20} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+              <div>
+                <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>Cryptographic Hash-Chain Ledger Verifier</h3>
+                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
+                  Tamper-evident verification of blackbox sequential SHA-256 blocks
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <select
                 value={activeVehicleReg}
                 onChange={(e) => {
@@ -819,12 +1228,11 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
                   verifyChain(e.target.value);
                 }}
                 style={{
-                  background: 'var(--cvs-bg-elevated)',
-                  color: 'var(--cvs-text-primary)',
-                  border: '1px solid var(--glass-border)',
-                  borderRadius: '6px',
-                  fontSize: '0.72rem',
-                  padding: '4px 6px',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--cvs-border)',
                 }}
               >
                 <option value="JK02-1234">JK02-1234</option>
@@ -835,309 +1243,91 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
               <button
                 onClick={() => verifyChain(activeVehicleReg)}
                 disabled={isVerifyingChain}
-                className="btn btn-ghost"
-                style={{ padding: '4px 8px', fontSize: '0.68rem' }}
+                className="btn btn-primary"
+                style={{ padding: '6px 12px', fontSize: '0.72rem' }}
               >
                 <RefreshCw size={12} className={isVerifyingChain ? 'animate-spin' : ''} />
-                Verify
+                <span>Verify Now</span>
               </button>
             </div>
           </div>
 
-          {/* Chain Verification Result Status */}
           {chainVerification && (
             <div
               style={{
-                padding: '10px 12px',
-                borderRadius: '8px',
-                marginBottom: '14px',
-                background: chainVerification.chain_intact ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.2)',
-                border: `1px solid ${chainVerification.chain_intact ? 'var(--cvs-safe)' : 'var(--cvs-critical)'}`,
+                padding: '12px 16px',
+                borderRadius: '10px',
+                backgroundColor: chainVerification.chain_intact ? '#eaf3ec' : '#fee2e2',
+                border: `1px solid ${chainVerification.chain_intact ? '#2e7d44' : '#c0392b'}`,
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
+                gap: '10px',
               }}
             >
               {chainVerification.chain_intact ? (
-                <CheckCircle2 size={20} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
+                <CheckCircle2 size={22} style={{ color: '#2e7d44', flexShrink: 0 }} />
               ) : (
-                <XCircle size={20} style={{ color: 'var(--cvs-critical)', flexShrink: 0 }} />
+                <XCircle size={22} style={{ color: '#c0392b', flexShrink: 0 }} />
               )}
               <div>
-                <p style={{ fontSize: '0.78rem', fontWeight: 800, color: chainVerification.chain_intact ? 'var(--cvs-safe)' : 'var(--cvs-critical)' }}>
+                <p style={{ fontSize: '0.82rem', fontWeight: 800, color: chainVerification.chain_intact ? '#2e7d44' : '#c0392b' }}>
                   {chainVerification.chain_intact
                     ? '✓ Cryptographic Ledger Intact (Chain Valid)'
                     : `⚠ Tampering Detected at Sequence #${chainVerification.tampered_seq_no}!`}
                 </p>
-                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
                   {chainVerification.chain_intact
-                    ? `All ${chainVerification.total_records} sequential SHA-256 block hashes and back-pointers verified.`
+                    ? `All ${chainVerification.total_records} sequential SHA-256 block hashes verified.`
                     : 'A stored violation attribute was modified without updating its cryptographic signature.'}
                 </p>
               </div>
             </div>
           )}
 
-          {/* Visual Linked Block Chain */}
-          <div style={{ maxHeight: '280px', overflowY: 'auto', paddingRight: '4px' }}>
-            {chainVerification?.details && chainVerification.details.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {chainVerification.details.map((block, i) => (
-                  <div
-                    key={block.event_id || i}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: '8px',
-                      background: block.valid ? 'rgba(255, 255, 255, 0.02)' : 'rgba(239, 68, 68, 0.1)',
-                      border: `1px solid ${block.valid ? 'var(--glass-border)' : 'var(--cvs-critical)'}`,
-                      fontSize: '0.68rem',
-                      fontFamily: 'var(--font-mono)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span style={{ fontWeight: 800, color: block.valid ? 'var(--cvs-accent-cyan)' : 'var(--cvs-critical)' }}>
-                        Block #{block.seq_no}: {block.violation_type}
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span
-                          style={{
-                            fontSize: '0.6rem',
-                            padding: '1px 5px',
-                            borderRadius: '4px',
-                            background: block.valid ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
-                            color: block.valid ? 'var(--cvs-safe)' : 'var(--cvs-critical)',
-                          }}
-                        >
-                          {block.valid ? 'VALID' : 'TAMPERED'}
-                        </span>
-                        {/* Demo Tamper Trigger Button */}
-                        <button
-                          onClick={() => handleTamperRecord(block.event_id)}
-                          disabled={tamperingEventId === block.event_id}
-                          style={{
-                            background: 'rgba(239, 68, 68, 0.15)',
-                            border: '1px solid rgba(239, 68, 68, 0.3)',
-                            color: 'var(--cvs-critical)',
-                            borderRadius: '4px',
-                            padding: '2px 6px',
-                            fontSize: '0.6rem',
-                            cursor: 'pointer',
-                          }}
-                          title="Simulate modifying this record's speed on server to test detection"
-                        >
-                          {tamperingEventId === block.event_id ? 'Tampering…' : 'Tamper (Demo)'}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div style={{ color: 'var(--cvs-text-muted)', fontSize: '0.62rem', lineHeight: 1.5 }}>
-                      <div>
-                        Prev Hash: <span style={{ color: 'var(--cvs-text-secondary)' }}>{block.prev_hash?.slice(0, 16)}…</span>
-                      </div>
-                      <div>
-                        Record Hash: <span style={{ color: 'var(--cvs-text-primary)' }}>{block.stored_hash?.slice(0, 16)}…</span>
-                      </div>
-                      <div>
-                        Speed: <span style={{ color: 'var(--cvs-accent-amber)' }}>{block.speed_actual?.toFixed(1)} km/h</span> |{' '}
-                        <span>{new Date(block.timestamp_device).toLocaleTimeString()}</span>
-                      </div>
-                      {!block.valid && block.reason && (
-                        <div style={{ color: 'var(--cvs-critical)', marginTop: '4px', fontWeight: 600 }}>
-                          ⚠ {block.reason}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.72rem', textAlign: 'center', padding: '20px 0' }}>
-                No chained blackbox events logged for this vehicle yet.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Real-Time Alert Feed (with Offline Sync Badges) */}
-        <div className="glass-card" style={{ padding: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <AlertTriangle size={18} style={{ color: 'var(--cvs-accent-amber)' }} />
-              <div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 800 }}>Real-Time Alert Feed</h3>
+          {/* Block by block details */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '400px', overflowY: 'auto' }}>
+            {chainVerification?.details?.map((block, idx) => (
+              <div
+                key={idx}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--cvs-bg-elevated)',
+                  border: `1px solid ${block.valid ? 'var(--cvs-border)' : '#c0392b'}`,
+                  fontSize: '0.72rem',
+                  fontFamily: 'var(--font-mono)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 800, color: block.valid ? '#2e7d44' : '#c0392b' }}>
+                    Block #{block.seq_no}: {block.violation_type}
+                  </span>
+                  <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                    {block.valid ? '✓ Verified' : '⚠ Hash Mismatch'}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginTop: '4px' }}>
+                  Hash: {block.record_hash?.slice(0, 32)}…
+                </p>
                 <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-                  Late-Sync Flagged Violation Stream ({filteredViolations.length} records)
+                  Prev: {block.prev_hash?.slice(0, 32)}…
                 </p>
               </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <select
-                value={severityFilter}
-                onChange={(e) => setSeverityFilter(e.target.value)}
-                style={{
-                  background: 'var(--cvs-bg-elevated)',
-                  color: 'var(--cvs-text-primary)',
-                  border: '1px solid var(--glass-border)',
-                  borderRadius: '6px',
-                  fontSize: '0.68rem',
-                  padding: '3px 6px',
-                }}
-              >
-                <option value="ALL">All Severities</option>
-                <option value="CRITICAL">Critical Only</option>
-                <option value="ADVISORY">Advisory Only</option>
-              </select>
-
-              <button
-                onClick={() => setLateSyncOnly(!lateSyncOnly)}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: '6px',
-                  fontSize: '0.68rem',
-                  fontWeight: 600,
-                  border: lateSyncOnly ? '1px solid var(--cvs-accent-amber)' : '1px solid var(--glass-border)',
-                  background: lateSyncOnly ? 'rgba(245, 158, 11, 0.2)' : 'transparent',
-                  color: lateSyncOnly ? 'var(--cvs-accent-amber)' : 'var(--cvs-text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                Late Sync Only
-              </button>
-            </div>
-          </div>
-
-          {/* Feed List */}
-          <div style={{ maxHeight: '340px', overflowY: 'auto', paddingRight: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {filteredViolations.length === 0 ? (
-              <p style={{ color: 'var(--cvs-text-muted)', fontSize: '0.72rem', textAlign: 'center', padding: '30px 0' }}>
-                No violations match the current filter.
-              </p>
-            ) : (
-              filteredViolations.map((v) => (
-                <div
-                  key={v.id}
-                  style={{
-                    padding: '10px',
-                    borderRadius: '8px',
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: `1px solid ${v.severity === 'CRITICAL' ? 'rgba(239, 68, 68, 0.3)' : 'var(--glass-border)'}`,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span
-                        style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                          background: v.severity === 'CRITICAL' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(245, 158, 11, 0.2)',
-                          color: v.severity === 'CRITICAL' ? 'var(--cvs-critical)' : 'var(--cvs-advisory)',
-                        }}
-                      >
-                        {v.severity}
-                      </span>
-                      <strong style={{ fontSize: '0.75rem' }}>{v.violation_type?.replace('_', ' ')}</strong>
-                      <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-                        {v.vehicle_registration || v.vehicle?.registration || 'JK02-1234'}
-                      </span>
-                    </div>
-
-                    {/* Offline Late-Sync Badge (FR-12, FR-13) */}
-                    {v.arrived_late && (
-                      <span
-                        style={{
-                          fontSize: '0.6rem',
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: 'rgba(245, 158, 11, 0.2)',
-                          border: '1px solid rgba(245, 158, 11, 0.4)',
-                          color: 'var(--cvs-accent-amber)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                        }}
-                      >
-                        <Clock size={10} /> Arrived Late (Device was Offline)
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.65rem', color: 'var(--cvs-text-secondary)' }}>
-                    <span>
-                      Speed: <strong style={{ color: 'var(--cvs-text-primary)' }}>{Math.round(v.speed_actual || 0)} km/h</strong>
-                      {v.speed_safe != null && ` (Safe: ${Math.round(v.speed_safe)} km/h)`}
-                    </span>
-                    <span>{new Date(v.timestamp_device).toLocaleString()}</span>
-                  </div>
-
-                  {/* Actions: View DPDP Audited Evidence */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
-                    <button
-                      onClick={() => handleOpenEvidenceModal(v)}
-                      className="btn btn-ghost"
-                      style={{ padding: '3px 8px', fontSize: '0.62rem', color: 'var(--cvs-accent-cyan)' }}
-                    >
-                      <Eye size={11} /> Inspect Evidence (DPDP Audited)
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
+            ))}
           </div>
         </div>
-      </div>
+      )}
 
       {/* ====================================================================
-          5. Driver Safety Scorecards & Regulatory Compliance Export
-          ==================================================================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '16px', marginBottom: '16px' }}>
-        {/* Scorecard Visuals */}
-        <div className="glass-card" style={{ padding: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <h3 style={{ fontSize: '0.9rem', fontWeight: 800 }}>Driver Safety Performance Scorecards</h3>
-            <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Updated via Rolling Algorithm</span>
-          </div>
-          <div style={{ height: '180px', width: '100%' }}>
-            <canvas ref={scoreChartRef} />
-          </div>
-        </div>
-
-        {/* Violation Distribution & Export */}
-        <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <h3 style={{ fontSize: '0.9rem', fontWeight: 800 }}>Violation Category Breakdown</h3>
-              <button
-                onClick={handleExportCsv}
-                className="btn btn-primary"
-                style={{ padding: '5px 10px', fontSize: '0.68rem' }}
-              >
-                <Download size={12} /> Compliance CSV Export
-              </button>
-            </div>
-            <div style={{ height: '180px', width: '100%' }}>
-              <canvas ref={violationChartRef} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ====================================================================
-          6. DPDP Act 2023 Audited Evidence Modal
+          DPDP ACT 2023 ENCRYPTED EVIDENCE MODAL
           ==================================================================== */}
       {selectedEvidenceEvent && (
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
+            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1146,19 +1336,19 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
           }}
         >
           <div
-            className="glass-card animate-fade-in-up"
+            className="cvs-card"
             style={{
               width: '100%',
-              maxWidth: '560px',
+              maxWidth: '540px',
               padding: '20px',
-              border: '1px solid rgba(34, 211, 238, 0.4)',
-              background: '#0d1322',
+              borderRadius: '16px',
+              boxShadow: 'var(--cvs-shadow-lg)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Lock size={18} style={{ color: 'var(--cvs-accent-cyan)' }} />
-                <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>
+                <Lock size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 800 }}>
                   DPDP Act 2023 Encrypted Evidence Access
                 </h3>
               </div>
@@ -1171,143 +1361,85 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
               </button>
             </div>
 
-            <div style={{ fontSize: '0.7rem', color: 'var(--cvs-text-secondary)', marginBottom: '12px' }}>
-              Role Scope: <strong style={{ color: 'var(--cvs-accent-cyan)' }}>{activeRole}</strong> • Access
-              logged to statutory compliance trail.
+            <div style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginBottom: '12px' }}>
+              Role Scope: <strong>{activeRole}</strong> • Access logged to statutory compliance trail.
             </div>
 
             {evidenceLoading ? (
-              <div style={{ padding: '40px', textAlign: 'center', color: 'var(--cvs-text-muted)' }}>
-                <RefreshCw size={24} className="animate-spin" style={{ margin: '0 auto 8px' }} />
+              <div style={{ padding: '30px', textAlign: 'center', color: 'var(--cvs-text-muted)' }}>
+                <RefreshCw size={22} className="animate-spin" style={{ margin: '0 auto 8px' }} />
                 <p>Decrypting volatile memory evidence snapshot…</p>
               </div>
             ) : evidenceError ? (
-              <div
-                style={{
-                  padding: '14px',
-                  borderRadius: '8px',
-                  background: 'rgba(239, 68, 68, 0.2)',
-                  border: '1px solid var(--cvs-critical)',
-                  color: 'var(--cvs-critical)',
-                  fontSize: '0.75rem',
-                }}
-              >
-                <p style={{ fontWeight: 800 }}>Access Denied under DPDP Act 2023 Regulations:</p>
-                <p style={{ marginTop: '4px' }}>{evidenceError}</p>
+              <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#fee2e2', color: '#c0392b', fontSize: '0.74rem' }}>
+                <p style={{ fontWeight: 800 }}>Access Denied under DPDP Act 2023:</p>
+                <p>{evidenceError}</p>
               </div>
             ) : (
               <div>
-                {/* Watermarked Snapshot Display */}
                 <div
                   style={{
                     position: 'relative',
                     width: '100%',
-                    height: '200px',
+                    height: '180px',
                     borderRadius: '10px',
-                    background: '#040711',
-                    border: '1px solid var(--glass-border)',
-                    overflow: 'hidden',
+                    backgroundColor: '#1b2e22',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    marginBottom: '12px',
+                    overflow: 'hidden',
+                    marginBottom: '10px',
                   }}
                 >
                   {evidenceData?.evidence_payload && evidenceData.evidence_payload.startsWith('data:image') ? (
                     <img
                       src={evidenceData.evidence_payload}
-                      alt="Violation Evidence Snapshot"
+                      alt="Violation Evidence Frame"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
-                    <div style={{ textAlign: 'center', padding: '16px' }}>
-                      <Camera size={32} style={{ color: 'var(--cvs-accent-cyan)', margin: '0 auto 8px', opacity: 0.6 }} />
-                      <p style={{ fontSize: '0.75rem', color: 'var(--cvs-text-primary)' }}>
-                        Watermarked Photographic Evidence Frame
-                      </p>
-                      <p style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)', marginTop: '4px' }}>
-                        Retained strictly under DPDP 2023 statutory accident investigation mandate.
+                    <div style={{ textAlign: 'center', padding: '16px', color: '#ffffff' }}>
+                      <Camera size={28} style={{ margin: '0 auto 6px', opacity: 0.8 }} />
+                      <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>Watermarked Photographic Evidence Frame</p>
+                      <p style={{ fontSize: '0.64rem', color: 'var(--cvs-sidebar-text-muted)', marginTop: '2px' }}>
+                        Retained strictly under DPDP 2023 statutory mandate
                       </p>
                     </div>
                   )}
 
-                  {/* Dynamic Watermark Banner */}
                   <div
                     style={{
                       position: 'absolute',
                       bottom: 0,
                       left: 0,
                       right: 0,
-                      background: 'rgba(0, 0, 0, 0.85)',
-                      padding: '4px 8px',
+                      backgroundColor: 'rgba(27, 46, 34, 0.9)',
+                      padding: '3px 8px',
                       fontSize: '0.58rem',
                       fontFamily: 'var(--font-mono)',
-                      color: 'var(--cvs-accent-cyan)',
-                      borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+                      color: '#ffffff',
                       textAlign: 'center',
                     }}
                   >
-                    CONFIDENTIAL • {evidenceData?.watermark?.compliance_notice || 'DPDP ACT 2023 STATUTORY ACCESS'} • ACTOR: {activeRole}
+                    CONFIDENTIAL • {evidenceData?.watermark?.compliance_notice || 'DPDP ACT 2023 STATUTORY ACCESS'}
                   </div>
                 </div>
 
-                {/* Evidence Metadata */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.68rem', fontFamily: 'var(--font-mono)', marginBottom: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '0.7rem', fontFamily: 'var(--font-mono)' }}>
                   <div>
                     <span style={{ color: 'var(--cvs-text-muted)' }}>Violation: </span>
-                    <strong style={{ color: 'var(--cvs-critical)' }}>{evidenceData?.violation_type}</strong>
+                    <strong style={{ color: '#c0392b' }}>{evidenceData?.violation_type}</strong>
                   </div>
                   <div>
                     <span style={{ color: 'var(--cvs-text-muted)' }}>Severity: </span>
                     <span>{evidenceData?.severity}</span>
                   </div>
-                  <div>
-                    <span style={{ color: 'var(--cvs-text-muted)' }}>Device Timestamp: </span>
-                    <span>{new Date(evidenceData?.timestamp_device).toLocaleString()}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: 'var(--cvs-text-muted)' }}>Decryption: </span>
-                    <span style={{ color: 'var(--cvs-safe)' }}>AES-GCM Volatile OK</span>
-                  </div>
                 </div>
               </div>
             )}
-
-            {/* Audit Log Table */}
-            <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '10px' }}>
-              <p style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--cvs-text-muted)', marginBottom: '6px' }}>
-                Statutory DPDP Audit Log (Last 3 Access Records):
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.62rem', fontFamily: 'var(--font-mono)' }}>
-                {auditLogs.slice(0, 3).map((log) => (
-                  <div
-                    key={log.id}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.02)',
-                      padding: '4px 6px',
-                      borderRadius: '4px',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span>
-                      [{log.actor_role}] {log.actor_id}
-                    </span>
-                    <span style={{ color: 'var(--cvs-text-muted)' }}>
-                      {new Date(log.accessed_at).toLocaleTimeString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       )}
-
-      {/* Footer */}
-      <footer style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-        AI-Driven Commercial Vehicle Safety System • Fleet Operator & Transport Authority Module (SRS 10.3)
-      </footer>
     </div>
   );
 }

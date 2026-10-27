@@ -4,13 +4,19 @@ import {
   Smartphone,
   Users,
   LayoutDashboard,
-  Maximize2,
-  Minimize2,
-  Server,
+  MapPin,
+  FileText,
+  Settings,
+  Bell,
+  Search,
+  Menu,
+  X,
+  ChevronDown,
   Activity,
+  CheckCircle2,
+  Calendar,
   Layers,
-  ChevronRight,
-  ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 
 import DriverMobileView from './views/DriverMobileView';
@@ -18,20 +24,23 @@ import PassengerMobileView from './views/PassengerMobileView';
 import AdminDashboardView from './views/AdminDashboardView';
 
 export default function App() {
-  // Top-Level Module Selector: 'DRIVER' | 'PASSENGER' | 'ADMIN'
+  // Navigation Modules: 'DRIVER' | 'PASSENGER' | 'ADMIN' | 'MAP' | 'REPORTS' | 'SETTINGS'
   const [activeModule, setActiveModule] = useState('DRIVER');
 
-  // Shared active vehicle selection across modules
+  // Shared active vehicle
   const [selectedVehicle, setSelectedVehicle] = useState('JK02-1234');
 
-  // Mobile Mockup Frame Toggle (for Evaluators on Desktop)
-  const [phoneFrameMode, setPhoneFrameMode] = useState(false);
+  // Mobile sidebar drawer open/close
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Backend Health State
   const [backendStatus, setBackendStatus] = useState('CHECKING'); // 'CONNECTED' | 'OFFLINE'
   const [healthData, setHealthData] = useState(null);
 
-  // Check Backend Health on Mount
+  // Search input state
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Check Backend Health
   useEffect(() => {
     const checkHealth = async () => {
       try {
@@ -53,314 +62,394 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
-  const isMobileModule = activeModule === 'DRIVER' || activeModule === 'PASSENGER';
+  // Close mobile sidebar on navigation
+  const handleNavClick = (mod) => {
+    setActiveModule(mod);
+    setSidebarOpen(false);
+  };
+
+  // Nav Items Definition matching reference image
+  const navItems = [
+    { id: 'DRIVER', label: 'Driver Cockpit', icon: Calendar },
+    { id: 'PASSENGER', label: 'Passenger App', icon: Users },
+    { id: 'ADMIN', label: 'Fleet Console', icon: LayoutDashboard },
+    { id: 'MAP', label: 'Live Map', icon: MapPin },
+    { id: 'REPORTS', label: 'Reports', icon: FileText },
+    { id: 'SETTINGS', label: 'Settings', icon: Settings },
+  ];
+
+  // Header Title & Subtitle mapping
+  const getHeaderInfo = () => {
+    switch (activeModule) {
+      case 'DRIVER':
+        return {
+          title: 'Driver Cockpit',
+          subtitle: 'Real-time safety, guidance and performance insights',
+          user: { initials: 'RK', name: 'Ramesh Kumar', role: 'Driver' },
+        };
+      case 'PASSENGER':
+        return {
+          title: 'Passenger App',
+          subtitle: 'Track • Stay Informed • Travel Safer',
+          user: { initials: 'GS', name: 'Gheersy Sharma', role: 'Passenger' },
+        };
+      case 'ADMIN':
+      case 'MAP':
+      case 'REPORTS':
+      case 'SETTINGS':
+      default:
+        return {
+          title: 'Fleet Console',
+          subtitle: 'Fleet Oversight • Safety • Compliance',
+          user: { initials: 'AD', name: 'Admin', role: 'Fleet Manager' },
+        };
+    }
+  };
+
+  const headerInfo = getHeaderInfo();
 
   return (
-    <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--cvs-bg-primary)' }}>
+    <div style={{ minHeight: '100dvh', display: 'flex', background: 'var(--cvs-bg-primary)', color: 'var(--cvs-text-primary)' }}>
       {/* ====================================================================
-          Top Navigation Bar & Role Switcher (SRS §10 Modules)
+          LEFT SIDEBAR (Persistent on Desktop, Drawer on Mobile)
           ==================================================================== */}
-      <header
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          background: 'rgba(10, 14, 26, 0.95)',
-          backdropFilter: 'blur(16px)',
-          borderBottom: '1px solid var(--glass-border)',
-          padding: '8px 16px',
-        }}
-      >
+      {/* Mobile Backdrop overlay */}
+      {sidebarOpen && (
         <div
+          onClick={() => setSidebarOpen(false)}
           style={{
-            maxWidth: '1440px',
-            margin: '0 auto',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.45)',
+            backdropFilter: 'blur(3px)',
+            zIndex: 40,
           }}
-        >
-          {/* Logo & Platform Info */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #f59e0b, #d97706)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 10px rgba(245, 158, 11, 0.35)',
-              }}
-            >
-              <Shield size={18} style={{ color: 'white' }} />
-            </div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '0.98rem', fontWeight: 900, letterSpacing: '-0.02em' }}>
-                  CVS Fleet Safety
-                </span>
-                <span
-                  style={{
-                    fontSize: '0.62rem',
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    color: 'var(--cvs-safe)',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    fontWeight: 700,
-                    border: '1px solid rgba(16, 185, 129, 0.3)',
-                  }}
-                >
-                  Live Fleet Network
-                </span>
-              </div>
-              <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-                Commercial Transport Safety & Passenger Transit Ecosystem
-              </p>
-            </div>
-          </div>
+          className="md:hidden"
+        />
+      )}
 
-          {/* Module Switcher Buttons */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              background: 'rgba(0, 0, 0, 0.5)',
-              padding: '3px',
-              borderRadius: '10px',
-              border: '1px solid var(--glass-border)',
-              gap: '2px',
-            }}
-          >
-            {/* Module 1: Driver Mobile Unit */}
-            <button
-              onClick={() => setActiveModule('DRIVER')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '8px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                background:
-                  activeModule === 'DRIVER'
-                    ? 'linear-gradient(135deg, #f59e0b, #d97706)'
-                    : 'transparent',
-                color: activeModule === 'DRIVER' ? '#15181e' : 'var(--cvs-text-secondary)',
-                boxShadow: activeModule === 'DRIVER' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
-                transition: 'all 0.2s',
-              }}
-            >
-              <Smartphone size={14} />
-              <span>Driver Cockpit</span>
-            </button>
-
-            {/* Module 2: Passenger Transit App */}
-            <button
-              onClick={() => setActiveModule('PASSENGER')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '8px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                background:
-                  activeModule === 'PASSENGER'
-                    ? 'linear-gradient(135deg, var(--cvs-accent-green), #059669)'
-                    : 'transparent',
-                color: activeModule === 'PASSENGER' ? '#15181e' : 'var(--cvs-text-secondary)',
-                boxShadow: activeModule === 'PASSENGER' ? '0 2px 10px rgba(16, 185, 129, 0.4)' : 'none',
-                transition: 'all 0.2s',
-              }}
-            >
-              <Users size={14} />
-              <span>Passenger App</span>
-            </button>
-
-            {/* Module 3: Fleet & Transport Authority Console */}
-            <button
-              onClick={() => setActiveModule('ADMIN')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '8px',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                border: 'none',
-                cursor: 'pointer',
-                background:
-                  activeModule === 'ADMIN'
-                    ? 'linear-gradient(135deg, #f59e0b, #d97706)'
-                    : 'transparent',
-                color: activeModule === 'ADMIN' ? '#15181e' : 'var(--cvs-text-secondary)',
-                boxShadow: activeModule === 'ADMIN' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
-                transition: 'all 0.2s',
-              }}
-            >
-              <LayoutDashboard size={14} />
-              <span>Fleet Console</span>
-            </button>
-          </div>
-
-          {/* Controls: Vehicle Selector, Phone Frame Toggle, Backend Status */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {/* Phone Mockup Frame Toggle (only for Driver/Passenger mobile modules) */}
-            {isMobileModule && (
-              <button
-                onClick={() => setPhoneFrameMode(!phoneFrameMode)}
-                className="btn btn-ghost"
-                style={{ padding: '5px 8px', fontSize: '0.68rem', display: 'flex', alignItems: 'center', gap: '4px' }}
-                title={phoneFrameMode ? 'Expand to Fluid Full Width' : 'Constrain inside Smartphone Frame'}
-              >
-                {phoneFrameMode ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
-                <span>{phoneFrameMode ? 'Full Width' : 'Phone Frame'}</span>
-              </button>
-            )}
-
-            {/* Backend Connectivity Status Pill */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '5px',
-                padding: '4px 8px',
-                borderRadius: '100px',
-                fontSize: '0.65rem',
-                fontWeight: 600,
-                background: backendStatus === 'CONNECTED' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                border: `1px solid ${backendStatus === 'CONNECTED' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-                color: backendStatus === 'CONNECTED' ? 'var(--cvs-safe)' : 'var(--cvs-critical)',
-              }}
-              title="FastAPI Cloud Backend Connectivity Status"
-            >
-              <span
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: backendStatus === 'CONNECTED' ? 'var(--cvs-safe)' : 'var(--cvs-critical)',
-                  animation: backendStatus === 'CONNECTED' ? 'pulse-green 2s infinite' : 'none',
-                }}
-              />
-              <span>{backendStatus === 'CONNECTED' ? 'Cloud Sync Online' : 'Cloud Sync Offline'}</span>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* ====================================================================
-          Main Application Content View
-          ==================================================================== */}
-      <main
+      <aside
         style={{
-          flex: 1,
+          width: '240px',
+          backgroundColor: 'var(--cvs-sidebar-bg)',
+          color: 'var(--cvs-sidebar-text)',
           display: 'flex',
           flexDirection: 'column',
-          alignItems: isMobileModule && phoneFrameMode ? 'center' : 'stretch',
-          justifyContent: isMobileModule && phoneFrameMode ? 'center' : 'flex-start',
-          padding: isMobileModule && phoneFrameMode ? '16px 8px' : '0',
-          background: isMobileModule && phoneFrameMode ? 'radial-gradient(circle at center, #111827 0%, #060911 100%)' : 'transparent',
+          justifyContent: 'space-between',
+          padding: '20px 14px',
+          flexShrink: 0,
+          transition: 'transform 0.25s ease',
+          zIndex: 50,
         }}
+        className={`fixed inset-y-0 left-0 md:static md:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
       >
-        {isMobileModule && phoneFrameMode ? (
-          /* Smartphone Mockup Container Frame */
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '430px',
-              minHeight: '780px',
-              borderRadius: '42px',
-              padding: '12px',
-              background: '#0d1017',
-              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 8px #262c38, 0 0 0 10px #15181e',
-              position: 'relative',
-              overflow: 'hidden',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {/* Phone Dynamic Island / Camera Notch */}
-            <div
+        {/* Top: Logo & Platform Identity */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', paddingLeft: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #c05634, #8b3c22)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 2px 8px rgba(192, 86, 52, 0.35)',
+                }}
+              >
+                <Shield size={20} style={{ color: '#ffffff' }} />
+              </div>
+              <div>
+                <h1 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+                  CVS Fleet Safety
+                </h1>
+                <p style={{ fontSize: '0.62rem', color: 'var(--cvs-sidebar-text-muted)', marginTop: '2px' }}>
+                  Commercial Transport AI
+                </p>
+              </div>
+            </div>
+
+            {/* Mobile Close Button */}
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="md:hidden"
               style={{
-                width: '100px',
-                height: '18px',
-                background: '#15181e',
-                borderRadius: '12px',
-                margin: '0 auto 10px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--cvs-sidebar-text-muted)',
+                cursor: 'pointer',
+                padding: '4px',
               }}
             >
-              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#262c38' }} />
-              <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: '#f59e0b', opacity: 0.7 }} />
-            </div>
+              <X size={18} />
+            </button>
+          </div>
 
-            {/* Scrollable Mobile Viewport */}
-            <div style={{ flex: 1, overflowY: 'auto' }}>
-              {activeModule === 'DRIVER' && (
-                <DriverMobileView
-                  selectedVehicle={selectedVehicle}
-                  onVehicleChange={setSelectedVehicle}
-                />
-              )}
-              {activeModule === 'PASSENGER' && (
-                <PassengerMobileView
-                  selectedVehicle={selectedVehicle}
-                  onVehicleChange={setSelectedVehicle}
-                />
-              )}
-            </div>
+          {/* Navigation Links */}
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeModule === item.id || (item.id === 'ADMIN' && (activeModule === 'MAP' || activeModule === 'REPORTS' || activeModule === 'SETTINGS'));
+              const isPill = activeModule === item.id;
 
-            {/* Phone Home Bar */}
-            <div
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: isPill ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    transition: 'all 0.18s ease',
+                    backgroundColor: isPill ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: isPill ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                    boxShadow: isPill ? '0 2px 8px rgba(192, 86, 52, 0.35)' : 'none',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isPill) e.currentTarget.style.backgroundColor = 'var(--cvs-sidebar-elevated)';
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isPill) e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <Icon size={18} style={{ color: isPill ? '#ffffff' : '#9bb09e' }} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom: System Status Card */}
+        <div
+          style={{
+            backgroundColor: '#142419',
+            borderRadius: '14px',
+            padding: '12px 14px',
+            border: '1px solid #233b2a',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <span
               style={{
-                width: '120px',
-                height: '4px',
-                background: 'rgba(255, 255, 255, 0.3)',
-                borderRadius: '2px',
-                margin: '10px auto 4px',
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                backgroundColor: backendStatus === 'CONNECTED' ? '#4ade80' : '#f87171',
+                boxShadow: backendStatus === 'CONNECTED' ? '0 0 6px #4ade80' : 'none',
               }}
             />
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffffff' }}>
+              {backendStatus === 'CONNECTED' ? 'System Online' : 'System Offline'}
+            </span>
           </div>
-        ) : (
-          /* Full Screen Responsive Rendering */
-          <div style={{ width: '100%', height: '100%' }}>
-            {activeModule === 'DRIVER' && (
-              <div style={{ padding: '16px 8px' }}>
-                <DriverMobileView
-                  selectedVehicle={selectedVehicle}
-                  onVehicleChange={setSelectedVehicle}
+          <p style={{ fontSize: '0.67rem', color: 'var(--cvs-sidebar-text-muted)' }}>
+            {backendStatus === 'CONNECTED' ? 'All systems operational' : 'Reconnecting cloud gateway…'}
+          </p>
+        </div>
+      </aside>
+
+      {/* ====================================================================
+          RIGHT MAIN CONTENT AREA
+          ==================================================================== */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflowY: 'auto' }}>
+        {/* Top Header Bar */}
+        <header
+          style={{
+            backgroundColor: '#ffffff',
+            borderBottom: '1px solid var(--cvs-border)',
+            padding: '12px 24px',
+            position: 'sticky',
+            top: 0,
+            zIndex: 30,
+            boxShadow: 'var(--cvs-shadow-sm)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+            {/* Left: Mobile Hamburger & Page Title */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="md:hidden"
+                style={{
+                  background: 'transparent',
+                  border: '1px solid var(--cvs-border)',
+                  borderRadius: '8px',
+                  padding: '6px',
+                  cursor: 'pointer',
+                  color: 'var(--cvs-text-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                aria-label="Open Navigation Menu"
+              >
+                <Menu size={20} />
+              </button>
+
+              <div>
+                <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--cvs-text-primary)', lineHeight: 1.2 }}>
+                  {headerInfo.title}
+                </h2>
+                <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                  {headerInfo.subtitle}
+                </p>
+              </div>
+            </div>
+
+            {/* Right: Search, Notifications & User Avatar */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              {/* Search input pill */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  backgroundColor: 'var(--cvs-bg-elevated)',
+                  border: '1px solid var(--cvs-border)',
+                  borderRadius: '100px',
+                  padding: '6px 14px',
+                  minWidth: '220px',
+                }}
+                className="hidden sm:flex"
+              >
+                <Search size={14} style={{ color: 'var(--cvs-text-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Search driver, vehicle, more..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    outline: 'none',
+                    fontSize: '0.78rem',
+                    color: 'var(--cvs-text-primary)',
+                    width: '100%',
+                  }}
                 />
               </div>
-            )}
-            {activeModule === 'PASSENGER' && (
-              <div style={{ padding: '16px 8px' }}>
-                <PassengerMobileView
-                  selectedVehicle={selectedVehicle}
-                  onVehicleChange={setSelectedVehicle}
-                />
+
+              {/* Notification Bell with Badge */}
+              <div style={{ position: 'relative', cursor: 'pointer' }}>
+                <div
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--cvs-bg-elevated)',
+                    border: '1px solid var(--cvs-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'var(--cvs-text-secondary)',
+                  }}
+                >
+                  <Bell size={16} />
+                </div>
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-2px',
+                    right: '-2px',
+                    backgroundColor: 'var(--cvs-accent-terracotta)',
+                    color: '#ffffff',
+                    fontSize: '0.62rem',
+                    fontWeight: 800,
+                    width: '16px',
+                    height: '16px',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    border: '2px solid #ffffff',
+                  }}
+                >
+                  2
+                </span>
               </div>
-            )}
-            {activeModule === 'ADMIN' && (
-              <AdminDashboardView selectedVehicle={selectedVehicle} />
-            )}
+
+              {/* User Profile Pill */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '4px 10px 4px 6px',
+                  borderRadius: '100px',
+                  backgroundColor: 'var(--cvs-bg-elevated)',
+                  border: '1px solid var(--cvs-border)',
+                  cursor: 'pointer',
+                }}
+              >
+                <div
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '50%',
+                    backgroundColor: '#a35032',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  {headerInfo.user.initials}
+                </div>
+                <div className="hidden sm:block" style={{ textAlign: 'left', lineHeight: 1.15 }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+                    {headerInfo.user.name}
+                  </div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                    {headerInfo.user.role}
+                  </div>
+                </div>
+                <ChevronDown size={14} style={{ color: 'var(--cvs-text-muted)' }} />
+              </div>
+            </div>
           </div>
-        )}
-      </main>
+        </header>
+
+        {/* ====================================================================
+            Active View Body
+            ==================================================================== */}
+        <main style={{ flex: 1, padding: '20px 24px', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
+          {activeModule === 'DRIVER' && (
+            <DriverMobileView
+              selectedVehicle={selectedVehicle}
+              onVehicleChange={setSelectedVehicle}
+            />
+          )}
+
+          {activeModule === 'PASSENGER' && (
+            <PassengerMobileView
+              selectedVehicle={selectedVehicle}
+              onVehicleChange={setSelectedVehicle}
+            />
+          )}
+
+          {(activeModule === 'ADMIN' || activeModule === 'MAP' || activeModule === 'REPORTS' || activeModule === 'SETTINGS') && (
+            <AdminDashboardView
+              selectedVehicle={selectedVehicle}
+              initialTab={activeModule === 'MAP' ? 'MAP' : activeModule === 'REPORTS' ? 'REPORTS' : activeModule === 'SETTINGS' ? 'VERIFY' : 'FLEET'}
+            />
+          )}
+        </main>
+      </div>
     </div>
   );
 }
