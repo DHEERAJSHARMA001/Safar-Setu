@@ -14,6 +14,11 @@ import {
   Navigation,
   ThumbsUp,
   Info,
+  Crosshair,
+  Award,
+  Activity,
+  Wifi,
+  Compass,
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -102,7 +107,7 @@ export default function PassengerMobileView({
     }
   };
 
-  // Fetch feedbacks
+  // Fetch Recent Public Feedbacks
   const fetchFeedbacks = async () => {
     try {
       const res = await fetch('/api/feedback');
@@ -133,7 +138,7 @@ export default function PassengerMobileView({
       const map = L.map(mapContainerRef.current, {
         center: [currentLat, currentLon],
         zoom: 13,
-        zoomControl: false,
+        zoomControl: true,
         attributionControl: false,
       });
 
@@ -149,43 +154,60 @@ export default function PassengerMobileView({
       L.polyline(routeCoords, {
         color: '#10b981',
         weight: 4,
-        opacity: 0.8,
-        dashArray: '4, 8',
+        opacity: 0.85,
+        dashArray: '6, 8',
       }).addTo(map);
 
       // Stop markers
       NH44_STOPS.forEach((stop) => {
+        const isCurrent = stop.status === 'Approaching';
         const stopIcon = L.divIcon({
           className: 'stop-marker-icon',
-          html: `<div style="width:10px;height:10px;border-radius:50%;background:#10b981;border:2px solid white;box-shadow:0 0 8px rgba(16, 185, 129, 0.6);"></div>`,
-          iconSize: [10, 10],
-          iconAnchor: [5, 5],
+          html: `<div style="width:${isCurrent ? '14px' : '10px'};height:${isCurrent ? '14px' : '10px'};border-radius:50%;background:${isCurrent ? '#f59e0b' : '#10b981'};border:2px solid white;box-shadow:0 0 10px ${isCurrent ? 'rgba(245, 158, 11, 0.9)' : 'rgba(16, 185, 129, 0.6)'};"></div>`,
+          iconSize: [isCurrent ? 14 : 10, isCurrent ? 14 : 10],
+          iconAnchor: [isCurrent ? 7 : 5, isCurrent ? 7 : 5],
         });
         L.marker([stop.lat, stop.lon], { icon: stopIcon })
-          .bindPopup(`<strong>${stop.name}</strong><br/>Status: ${stop.status} (${stop.time})`)
+          .bindPopup(`<strong>${stop.name}</strong><br/>Status: <span style="color:${isCurrent ? '#f59e0b' : '#10b981'}">${stop.status}</span> (${stop.time})`)
           .addTo(map);
       });
 
       // Bus vehicle marker
       const busIcon = L.divIcon({
         className: 'bus-marker-icon',
-        html: `<div style="background:#10b981;color:white;padding:4px 8px;border-radius:12px;font-size:10px;font-weight:bold;box-shadow:0 0 12px rgba(16,185,129,0.8);display:flex;align-items:center;gap:4px;white-space:nowrap;">
-          <span>🚌</span> ${vehicleReg}
+        html: `<div style="background:linear-gradient(135deg, #10b981, #059669);color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:bold;box-shadow:0 0 14px rgba(16,185,129,0.9);display:flex;align-items:center;gap:5px;white-space:nowrap;border:1px solid rgba(255,255,255,0.4);">
+          <span>🚌</span> ${vehicleReg} (${currentSpeed} km/h)
         </div>`,
-        iconSize: [80, 24],
-        iconAnchor: [40, 12],
+        iconSize: [120, 26],
+        iconAnchor: [60, 13],
       });
 
       const busMarker = L.marker([currentLat, currentLon], { icon: busIcon }).addTo(map);
       busMarkerRef.current = busMarker;
       mapInstanceRef.current = map;
+
+      // Invalidate size after layout completes
+      setTimeout(() => {
+        if (mapInstanceRef.current) {
+          mapInstanceRef.current.invalidateSize();
+        }
+      }, 300);
     } else {
-      // Update bus marker position
+      // Update bus marker position and icon
       if (busMarkerRef.current) {
         busMarkerRef.current.setLatLng([currentLat, currentLon]);
+        const updatedBusIcon = L.divIcon({
+          className: 'bus-marker-icon',
+          html: `<div style="background:linear-gradient(135deg, #10b981, #059669);color:white;padding:5px 10px;border-radius:14px;font-size:11px;font-weight:bold;box-shadow:0 0 14px rgba(16,185,129,0.9);display:flex;align-items:center;gap:5px;white-space:nowrap;border:1px solid rgba(255,255,255,0.4);">
+            <span>🚌</span> ${vehicleReg} (${currentSpeed} km/h)
+          </div>`,
+          iconSize: [120, 26],
+          iconAnchor: [60, 13],
+        });
+        busMarkerRef.current.setIcon(updatedBusIcon);
       }
     }
-  }, [currentLat, currentLon, vehicleReg]);
+  }, [currentLat, currentLon, currentSpeed, vehicleReg]);
 
   // Clean up map on unmount
   useEffect(() => {
@@ -196,6 +218,25 @@ export default function PassengerMobileView({
       }
     };
   }, []);
+
+  // Handle ResizeObserver to automatically redraw map tiles when layout expands/contracts
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+    const ro = new ResizeObserver(() => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize();
+      }
+    });
+    ro.observe(mapContainerRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  // Recenter map action
+  const recenterOnBus = () => {
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([currentLat, currentLon], 14, { duration: 0.8 });
+    }
+  };
 
   // Tag toggle
   const toggleTag = (tag) => {
@@ -274,33 +315,234 @@ export default function PassengerMobileView({
   };
 
   const isOvercrowded = occupancy > permittedCapacity;
+  const availableSeats = Math.max(0, permittedCapacity - occupancy);
+  const occupancyPercent = Math.min(100, (occupancy / permittedCapacity) * 100);
 
   return (
     <div
       style={{
         minHeight: '100%',
-        padding: '12px',
-        maxWidth: '480px',
+        padding: 'clamp(14px, 2.5vw, 24px)',
+        maxWidth: '1360px',
+        width: '100%',
         margin: '0 auto',
         borderRadius: '24px',
         background: 'var(--cvs-bg-surface)',
         border: '1px solid var(--glass-border)',
+        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.45)',
       }}
     >
       {/* ====================================================================
-          Header & Transit Route Selector
+          Header & Transit Route Selector (Fluid Responsive)
           ==================================================================== */}
       <header
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: '14px',
-          paddingBottom: '10px',
+          flexWrap: 'wrap',
+          gap: '12px',
+          marginBottom: '16px',
+          paddingBottom: '14px',
           borderBottom: '1px solid var(--glass-border)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '12px',
+              background: 'rgba(16, 185, 129, 0.15)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <Bus size={22} style={{ color: 'var(--cvs-safe)' }} />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h1 style={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.2 }}>
+                J&K State Transit Passenger Portal
+              </h1>
+              <span
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '10px',
+                  background: 'rgba(16, 185, 129, 0.15)',
+                  color: 'var(--cvs-safe)',
+                  fontSize: '0.65rem',
+                  fontWeight: 800,
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                }}
+              >
+                PUBLIC CORRIDOR
+              </span>
+            </div>
+            <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>
+              NH-44 Jammu • Patnitop Circular Pass • Srinagar Highway
+            </p>
+          </div>
+        </div>
+
+        {/* Right Header Controls: Route Selector & Live Pulse */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '4px 10px',
+              borderRadius: '8px',
+              background: 'rgba(16, 185, 129, 0.1)',
+              border: '1px solid rgba(16, 185, 129, 0.25)',
+              fontSize: '0.7rem',
+              color: 'var(--cvs-safe)',
+              fontWeight: 700,
+            }}
+          >
+            <span
+              style={{
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                background: 'var(--cvs-safe)',
+                boxShadow: '0 0 8px var(--cvs-safe)',
+              }}
+            />
+            Live Node Active
+          </div>
+
+          <select
+            value={vehicleReg}
+            onChange={(e) => {
+              setVehicleReg(e.target.value);
+              if (onVehicleChange) onVehicleChange(e.target.value);
+            }}
+            style={{
+              background: 'var(--cvs-bg-elevated)',
+              color: 'var(--cvs-text-primary)',
+              border: '1px solid var(--glass-border)',
+              borderRadius: '8px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              padding: '6px 10px',
+              cursor: 'pointer',
+            }}
+          >
+            <option value="JK02-1234">JK02-1234 (Express Intercity)</option>
+            <option value="JK01-5678">JK01-5678 (Tunnel Shuttle)</option>
+            <option value="JK14-9988">JK14-9988 (Hill Cruiser)</option>
+          </select>
+        </div>
+      </header>
+
+      {/* ====================================================================
+          Quick Transit Metrics Strip (Auto-adapts between Mobile & Laptop)
+          ==================================================================== */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+          gap: '12px',
+          marginBottom: '20px',
+        }}
+      >
+        {/* Metric 1: Live Speed */}
+        <div
+          style={{
+            background: 'var(--cvs-bg-elevated)',
+            border: '1px solid var(--glass-border)',
+            borderRadius: '12px',
+            padding: '10px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: 'rgba(245, 158, 11, 0.15)',
+              border: '1px solid rgba(245, 158, 11, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--cvs-accent-amber)',
+              flexShrink: 0,
+            }}
+          >
+            <Navigation size={18} />
+          </div>
+          <div>
+            <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
+              Live Speed
+            </span>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '1.25rem', fontWeight: 800, lineHeight: 1.1 }}>
+              {currentSpeed} <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>km/h</span>
+            </p>
+            <span style={{ fontSize: '0.62rem', color: 'var(--cvs-safe)' }}>Within Safe Curve Limits</span>
+          </div>
+        </div>
+
+        {/* Metric 2: Cabin Occupancy */}
+        <div
+          style={{
+            background: 'var(--cvs-bg-elevated)',
+            border: '1px solid var(--glass-border)',
+            borderRadius: '12px',
+            padding: '10px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
+          <div
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: isOvercrowded ? 'rgba(244, 63, 94, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+              border: `1px solid ${isOvercrowded ? 'rgba(244, 63, 94, 0.3)' : 'rgba(16, 185, 129, 0.3)'}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+              flexShrink: 0,
+            }}
+          >
+            <Users size={18} />
+          </div>
+          <div>
+            <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
+              Cabin Seats
+            </span>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '1.25rem', fontWeight: 800, lineHeight: 1.1 }}>
+              {occupancy} / {permittedCapacity}
+            </p>
+            <span style={{ fontSize: '0.62rem', color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)' }}>
+              {isOvercrowded ? 'Overcrowded — Full' : `${availableSeats} Seats Open`}
+            </span>
+          </div>
+        </div>
+
+        {/* Metric 3: Safety Score */}
+        <div
+          style={{
+            background: 'var(--cvs-bg-elevated)',
+            border: '1px solid var(--glass-border)',
+            borderRadius: '12px',
+            padding: '10px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+          }}
+        >
           <div
             style={{
               width: '36px',
@@ -311,442 +553,641 @@ export default function PassengerMobileView({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-            }}
-          >
-            <Bus size={20} style={{ color: 'var(--cvs-accent-cyan)' }} />
-          </div>
-          <div>
-            <h1 style={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1.2 }}>
-              J&K Transit Passenger App
-            </h1>
-            <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-              NH-44 Jammu • Patnitop • Srinagar Highway
-            </p>
-          </div>
-        </div>
-
-        <select
-          value={vehicleReg}
-          onChange={(e) => {
-            setVehicleReg(e.target.value);
-            if (onVehicleChange) onVehicleChange(e.target.value);
-          }}
-          style={{
-            background: 'var(--cvs-bg-elevated)',
-            color: 'var(--cvs-text-primary)',
-            border: '1px solid var(--glass-border)',
-            borderRadius: '6px',
-            fontSize: '0.75rem',
-            fontWeight: 700,
-            padding: '4px 6px',
-            cursor: 'pointer',
-          }}
-        >
-          <option value="JK02-1234">JK02-1234 (Express)</option>
-          <option value="JK01-5678">JK01-5678 (Tunnel Shuttle)</option>
-          <option value="JK14-9988">JK14-9988 (Hill Cruiser)</option>
-        </select>
-      </header>
-
-      {/* Responsive Passenger Grid: 1-col on Mobile, 2-col on Laptop/Desktop */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px', alignItems: 'start', marginBottom: '14px' }}>
-        {/* Left Column: Safety Score, Live Bus Tracker Map & Seat Occupancy */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      {/* ====================================================================
-          1. Route & Vehicle Safety Rating Card (SRS 10.2)
-          ==================================================================== */}
-      <div className="glass-card animate-fade-in-up" style={{ padding: '14px', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Shield size={16} style={{ color: 'var(--cvs-safe)' }} />
-            <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Vehicle Safety Standard</span>
-          </div>
-          <span
-            style={{
-              padding: '2px 8px',
-              borderRadius: '12px',
-              background: 'rgba(16, 185, 129, 0.15)',
               color: 'var(--cvs-safe)',
-              fontSize: '0.68rem',
-              fontWeight: 800,
-              border: '1px solid rgba(16, 185, 129, 0.3)',
+              flexShrink: 0,
             }}
           >
-            GRADE A+ VERIFIED
-          </span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '10px', alignItems: 'center' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
-              <div style={{ display: 'flex', color: 'var(--cvs-accent-amber)' }}>
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={14} fill="var(--cvs-accent-amber)" />
-                ))}
-              </div>
-              <span style={{ fontSize: '0.85rem', fontWeight: 800, marginLeft: '4px' }}>4.9</span>
-              <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>(128 reviews)</span>
-            </div>
-            <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)' }}>
-              Assigned Driver:{' '}
-              <strong style={{ color: 'var(--cvs-text-primary)' }}>
-                {driverData?.name || (vehicleReg === 'JK02-1234' ? 'Ramesh Kumar' : vehicleReg === 'JK01-5678' ? 'Tariq Ahmed' : 'Sunita Devi')}
-              </strong>
-            </p>
-            <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>
-              License: {driverData?.license_number || 'DL-02-2018-9843'}
-            </p>
+            <Shield size={18} />
           </div>
-
-          <div
-            style={{
-              background: 'rgba(255, 255, 255, 0.03)',
-              borderRadius: '10px',
-              padding: '8px',
-              textAlign: 'center',
-              border: '1px solid var(--glass-border)',
-            }}
-          >
-            <p style={{ fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>DRIVER SAFETY SCORE</p>
+          <div>
+            <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
+              Safety Score
+            </span>
             <p
               style={{
                 fontFamily: 'var(--font-mono)',
-                fontSize: '1.4rem',
+                fontSize: '1.25rem',
                 fontWeight: 800,
-                color: 'var(--cvs-safe)',
                 lineHeight: 1.1,
+                color: 'var(--cvs-safe)',
               }}
             >
-              {driverData?.rolling_safety_score?.toFixed(1) || (vehicleReg === 'JK02-1234' ? '92.5' : vehicleReg === 'JK01-5678' ? '84.0' : '98.0')}
+              {driverData?.rolling_safety_score?.toFixed(1) || '92.5'}
+              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--cvs-text-secondary)' }}>/100</span>
             </p>
-            <span style={{ fontSize: '0.55rem', color: 'var(--cvs-text-secondary)' }}>out of 100 max</span>
+            <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-secondary)' }}>Grade A+ Verified</span>
           </div>
         </div>
 
+        {/* Metric 4: Approaching Stop */}
         <div
           style={{
-            marginTop: '10px',
-            padding: '6px 8px',
-            borderRadius: '6px',
-            background: 'rgba(34, 211, 238, 0.08)',
-            border: '1px solid rgba(34, 211, 238, 0.2)',
-            fontSize: '0.65rem',
-            color: 'var(--cvs-text-secondary)',
+            background: 'var(--cvs-bg-elevated)',
+            border: '1px solid var(--glass-border)',
+            borderRadius: '12px',
+            padding: '10px 14px',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <CheckCircle2 size={13} style={{ color: 'var(--cvs-accent-cyan)', flexShrink: 0 }} />
-          <span>Equipped with On-Device AI DMS, Menger GIS Physics & Tamper-Evident Blackbox.</span>
-        </div>
-      </div>
-
-      {/* ====================================================================
-          2. Live Occupancy Indicator (SRS 10.2)
-          ==================================================================== */}
-      <div className="glass-card animate-fade-in-up" style={{ padding: '14px', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Users size={16} style={{ color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-accent-cyan)' }} />
-            <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Real-Time Cabin Occupancy</span>
-          </div>
-          {/* Dynamic Seat-Capacity Badge */}
-          <span
-            style={{
-              padding: '3px 8px',
-              borderRadius: '12px',
-              fontSize: '0.68rem',
-              fontWeight: 800,
-              background: isOvercrowded ? 'rgba(239, 68, 68, 0.2)' : 'rgba(16, 185, 129, 0.15)',
-              color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
-              border: `1px solid ${isOvercrowded ? 'var(--cvs-critical)' : 'rgba(16, 185, 129, 0.4)'}`,
-              animation: isOvercrowded ? 'pulse-red 1s infinite' : 'none',
-            }}
-          >
-            {isOvercrowded ? 'Overcrowded — Do Not Board' : 'Seats Available'}
-          </span>
-        </div>
-
-        {/* Occupancy Count & Progress Bar */}
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '6px' }}>
-          <span style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)' }}>
-            Passenger Count: <strong style={{ color: 'var(--cvs-text-primary)' }}>{occupancy}</strong>
-          </span>
-          <span style={{ fontSize: '0.72rem', color: 'var(--cvs-text-muted)' }}>
-            Permitted Capacity: <strong style={{ color: 'var(--cvs-text-primary)' }}>{permittedCapacity}</strong>
-          </span>
-        </div>
-
-        <div
-          style={{
-            width: '100%',
-            height: '8px',
-            borderRadius: '4px',
-            background: 'var(--cvs-bg-elevated)',
-            overflow: 'hidden',
-            marginBottom: '8px',
+            gap: '10px',
           }}
         >
           <div
             style={{
-              height: '100%',
-              background: isOvercrowded
-                ? 'var(--cvs-critical)'
-                : occupancy > permittedCapacity * 0.8
-                ? 'var(--cvs-advisory)'
-                : 'var(--cvs-safe)',
-              width: `${Math.min(100, (occupancy / permittedCapacity) * 100)}%`,
-              transition: 'width 0.3s ease',
-            }}
-          />
-        </div>
-
-        <p style={{ fontSize: '0.65rem', color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-text-secondary)' }}>
-          {isOvercrowded
-            ? '⚠ WARNING: Vehicle exceeds maximum legal passenger capacity under Motor Vehicles Act regulations. Boarding is not recommended.'
-            : `✓ ${permittedCapacity - occupancy} seats currently open. Boarding is safe.`}
-        </p>
-      </div>
-
-      {/* ====================================================================
-          3. Live Bus Map & ETA (SRS 10.2)
-          ==================================================================== */}
-      <div className="glass-card animate-fade-in-up" style={{ padding: '14px', marginBottom: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Navigation size={16} style={{ color: 'var(--cvs-accent-blue)' }} />
-            <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Live Transit Map & ETA</span>
-          </div>
-          <span
-            style={{
-              fontSize: '0.68rem',
-              color: 'var(--cvs-text-secondary)',
-              fontFamily: 'var(--font-mono)',
-              background: 'rgba(255, 255, 255, 0.04)',
-              padding: '2px 6px',
-              borderRadius: '4px',
+              width: '36px',
+              height: '36px',
+              borderRadius: '10px',
+              background: 'rgba(245, 158, 11, 0.15)',
+              border: '1px solid rgba(245, 158, 11, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--cvs-accent-amber)',
+              flexShrink: 0,
             }}
           >
-            Speed: {currentSpeed} km/h
-          </span>
-        </div>
-
-        {/* Leaflet Map Container */}
-        <div
-          ref={mapContainerRef}
-          style={{
-            width: '100%',
-            height: '160px',
-            borderRadius: '12px',
-            marginBottom: '10px',
-            border: '1px solid var(--glass-border)',
-            overflow: 'hidden',
-          }}
-        />
-
-        {/* Stop Progression Itinerary */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <p style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
-            Route Stations:
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '0.65rem' }}>
-            <div style={{ padding: '4px 6px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.02)' }}>
-              <span style={{ color: 'var(--cvs-text-muted)' }}>Previous:</span>
-              <p style={{ fontWeight: 600 }}>Kud Resort</p>
-              <span style={{ fontSize: '0.58rem', color: 'var(--cvs-safe)' }}>✓ Departed</span>
-            </div>
-            <div style={{ padding: '4px 6px', borderRadius: '6px', background: 'rgba(34, 211, 238, 0.1)', border: '1px solid rgba(34, 211, 238, 0.3)' }}>
-              <span style={{ color: 'var(--cvs-accent-cyan)' }}>Approaching:</span>
-              <p style={{ fontWeight: 700 }}>Patnitop Pass</p>
-              <span style={{ fontSize: '0.58rem', color: 'var(--cvs-accent-amber)' }}>ETA 6 min</span>
-            </div>
-            <div style={{ padding: '4px 6px', borderRadius: '6px', background: 'rgba(255, 255, 255, 0.02)' }}>
-              <span style={{ color: 'var(--cvs-text-muted)' }}>Next Stop:</span>
-              <p style={{ fontWeight: 600 }}>Batote Bypass</p>
-              <span style={{ fontSize: '0.58rem', color: 'var(--cvs-text-muted)' }}>ETA 35 min</span>
-            </div>
+            <Clock size={18} />
           </div>
-        </div>
-      </div>
-
-        </div>
-
-        {/* Right Column: SOS Panic Distress & Trip Feedback Form */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {/* ====================================================================
-              4. Passenger SOS / Panic Button & Trip Feedback Form (SRS 10.2)
-              ==================================================================== */}
-      {/* (A) Instant Panic SOS */}
-      <div style={{ marginBottom: '12px' }}>
-        <button
-          onClick={handlePassengerSos}
-          disabled={sosSending || sosSent}
-          className="btn btn-danger"
-          style={{
-            width: '100%',
-            padding: '12px',
-            fontSize: '0.9rem',
-            fontWeight: 800,
-            borderRadius: '12px',
-            boxShadow: '0 4px 15px rgba(239, 68, 68, 0.35)',
-          }}
-        >
-          <AlertOctagon size={18} />
-          {sosSent
-            ? '✓ PASSENGER SOS DISPATCHED TO FLEET CENTER'
-            : sosSending
-            ? 'DISPATCHING SOS…'
-            : 'PASSENGER EMERGENCY SOS / PANIC'}
-        </button>
-        {sosSent && (
-          <div
-            style={{
-              marginTop: '6px',
-              padding: '6px 10px',
-              borderRadius: '6px',
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid var(--cvs-critical)',
-              fontSize: '0.68rem',
-              color: 'var(--cvs-text-primary)',
-            }}
-          >
-            Emergency distress beacon dispatched to Police (112) and JKRTC Operations Hub. Maintain calm.
-          </div>
-        )}
-      </div>
-
-      {/* (B) Trip Feedback Form */}
-      <div className="glass-card animate-fade-in-up" style={{ padding: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
-          <ThumbsUp size={16} style={{ color: 'var(--cvs-accent-cyan)' }} />
-          <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Crowdsourced Trip Rating & Safety Feedback</span>
-        </div>
-
-        <form onSubmit={handleSubmitFeedback}>
-          {/* Star selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-            <span style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginRight: '4px' }}>
-              Your Rating:
+          <div>
+            <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
+              Next Stop
             </span>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                type="button"
-                key={star}
-                onClick={() => setRating(star)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px' }}
-              >
-                <Star
-                  size={20}
-                  fill={star <= rating ? 'var(--cvs-accent-amber)' : 'none'}
-                  color={star <= rating ? 'var(--cvs-accent-amber)' : 'var(--cvs-text-muted)'}
-                />
-              </button>
-            ))}
+            <p style={{ fontSize: '0.92rem', fontWeight: 800, lineHeight: 1.2 }}>Patnitop Pass</p>
+            <span style={{ fontSize: '0.62rem', color: 'var(--cvs-accent-amber)' }}>ETA ~6 min (On Track)</span>
           </div>
+        </div>
+      </div>
 
-          {/* Quick Tags */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-            {['Safe Driving', 'Clean Cabin', 'Punctual', 'Overcrowded', 'Harsh Cornering', 'Rash Driving'].map((tag) => (
-              <button
-                type="button"
-                key={tag}
-                onClick={() => toggleTag(tag)}
-                style={{
-                  padding: '3px 8px',
-                  borderRadius: '12px',
-                  fontSize: '0.65rem',
-                  border: selectedTags.includes(tag)
-                    ? '1px solid var(--cvs-accent-cyan)'
-                    : '1px solid var(--glass-border)',
-                  background: selectedTags.includes(tag)
-                    ? 'rgba(34, 211, 238, 0.15)'
-                    : 'rgba(255, 255, 255, 0.03)',
-                  color: selectedTags.includes(tag) ? 'var(--cvs-accent-cyan)' : 'var(--cvs-text-secondary)',
-                  cursor: 'pointer',
-                }}
-              >
-                {tag}
-              </button>
-            ))}
-          </div>
+      {/* ====================================================================
+          Master 2-Column Responsive Body:
+          - Laptop: Side-by-side columns (Left: Map & Occupancy; Right: Driver Safety & Reviews)
+          - Mobile: Clean single-column vertical stack
+          ==================================================================== */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 540px), 1fr))',
+          gap: '20px',
+          alignItems: 'start',
+          marginBottom: '16px',
+        }}
+      >
+        {/* ==================================================================
+            LEFT COLUMN: Live Transit Bus Map, Stations Itinerary & Occupancy
+            ================================================================== */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Card 1: Interactive Live Bus Transit Map */}
+          <div className="glass-card animate-fade-in-up" style={{ padding: '16px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '12px',
+                flexWrap: 'wrap',
+                gap: '8px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Navigation size={18} style={{ color: 'var(--cvs-accent-amber)' }} />
+                <div>
+                  <span style={{ fontSize: '0.92rem', fontWeight: 800 }}>Live Transit Map & Real-time Location</span>
+                  <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                    Continuous GPS tracking along NH-44 highway
+                  </p>
+                </div>
+              </div>
 
-          {/* Comments Area */}
-          <textarea
-            value={feedbackComment}
-            onChange={(e) => setFeedbackComment(e.target.value)}
-            placeholder="Share additional safety or comfort observations for this trip..."
-            rows={2}
-            style={{
-              width: '100%',
-              background: 'rgba(0, 0, 0, 0.25)',
-              border: '1px solid var(--glass-border)',
-              borderRadius: '8px',
-              padding: '8px',
-              color: 'var(--cvs-text-primary)',
-              fontSize: '0.72rem',
-              marginBottom: '10px',
-              resize: 'none',
-            }}
-          />
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="btn btn-primary"
-            style={{ width: '100%', padding: '8px', fontSize: '0.75rem' }}
-          >
-            <Send size={13} />
-            {isSubmitting ? 'Submitting Review…' : 'Submit Passenger Review'}
-          </button>
-
-          {submissionSuccess && (
-            <p style={{ marginTop: '8px', fontSize: '0.68rem', color: 'var(--cvs-safe)', textAlign: 'center' }}>
-              ✓ Thank you! Your feedback has been verified and registered on the fleet portal.
-            </p>
-          )}
-        </form>
-
-        {/* Recent Public Feedbacks */}
-        {recentFeedbacks.length > 0 && (
-          <div style={{ marginTop: '12px', borderTop: '1px solid var(--glass-border)', paddingTop: '8px' }}>
-            <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', marginBottom: '6px' }}>
-              Recent Passenger Reviews:
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              {recentFeedbacks.map((fb) => (
-                <div
-                  key={fb.id}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={recenterOnBus}
+                  className="btn btn-ghost"
                   style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    padding: '6px 8px',
-                    borderRadius: '6px',
-                    fontSize: '0.65rem',
+                    padding: '4px 10px',
+                    fontSize: '0.7rem',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    border: '1px solid var(--glass-border)',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '2px' }}>
-                    <div style={{ display: 'flex', color: 'var(--cvs-accent-amber)' }}>
-                      {[...Array(fb.rating || 5)].map((_, i) => (
-                        <Star key={i} size={10} fill="var(--cvs-accent-amber)" />
-                      ))}
+                  <Crosshair size={13} style={{ color: 'var(--cvs-accent-amber)' }} />
+                  Center Bus
+                </button>
+
+                <span
+                  style={{
+                    fontSize: '0.72rem',
+                    color: 'var(--cvs-text-primary)',
+                    fontFamily: 'var(--font-mono)',
+                    background: 'var(--cvs-bg-elevated)',
+                    border: '1px solid var(--glass-border)',
+                    padding: '4px 8px',
+                    borderRadius: '6px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {currentSpeed} km/h
+                </span>
+              </div>
+            </div>
+
+            {/* Leaflet Map Canvas (Responsive height: 220px on mobile, up to 340px on laptop) */}
+            <div
+              ref={mapContainerRef}
+              style={{
+                width: '100%',
+                height: 'clamp(220px, 30vw, 340px)',
+                borderRadius: '14px',
+                marginBottom: '14px',
+                border: '1px solid var(--glass-border)',
+                overflow: 'hidden',
+              }}
+            />
+
+            {/* Stop Progression Itinerary (NH-44 Corridor) */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    color: 'var(--cvs-text-muted)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  NH-44 Route Stations Progression
+                </span>
+                <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                  7 Total Waypoints
+                </span>
+              </div>
+
+              {/* Station Badges Container */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                  gap: '8px',
+                }}
+              >
+                {NH44_STOPS.map((st, idx) => {
+                  const isCurrent = st.status === 'Approaching';
+                  const isDeparted = st.status === 'Departed';
+
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        background: isCurrent
+                          ? 'rgba(245, 158, 11, 0.12)'
+                          : 'rgba(255, 255, 255, 0.02)',
+                        border: isCurrent
+                          ? '1px solid rgba(245, 158, 11, 0.4)'
+                          : '1px solid var(--glass-border)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+                        <span style={{ fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>Stop {idx + 1}</span>
+                        <span
+                          style={{
+                            fontSize: '0.58rem',
+                            fontWeight: 700,
+                            padding: '1px 5px',
+                            borderRadius: '6px',
+                            background: isDeparted
+                              ? 'rgba(16, 185, 129, 0.15)'
+                              : isCurrent
+                              ? 'rgba(245, 158, 11, 0.25)'
+                              : 'rgba(255, 255, 255, 0.05)',
+                            color: isDeparted
+                              ? 'var(--cvs-safe)'
+                              : isCurrent
+                              ? 'var(--cvs-accent-amber)'
+                              : 'var(--cvs-text-muted)',
+                          }}
+                        >
+                          {st.status}
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '0.75rem', fontWeight: isCurrent ? 800 : 600, color: 'var(--cvs-text-primary)' }}>
+                        {st.name}
+                      </p>
+                      <span style={{ fontSize: '0.62rem', color: isCurrent ? 'var(--cvs-accent-amber)' : 'var(--cvs-text-muted)', marginTop: '2px' }}>
+                        {st.time}
+                      </span>
                     </div>
-                    <span style={{ fontSize: '0.58rem', color: 'var(--cvs-text-muted)' }}>
-                      {new Date(fb.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-                  <p style={{ color: 'var(--cvs-text-secondary)' }}>{fb.comment || 'Safe and smooth transit.'}</p>
-                </div>
-              ))}
+                  );
+                })}
+              </div>
             </div>
           </div>
-        )}
-      </div>
 
+          {/* Card 2: Real-Time Cabin Occupancy & Crowd Density */}
+          <div className="glass-card animate-fade-in-up" style={{ padding: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Users size={18} style={{ color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)' }} />
+                <div>
+                  <span style={{ fontSize: '0.92rem', fontWeight: 800 }}>Real-Time Cabin Occupancy</span>
+                  <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                    Continuous edge vision crowd detection & legal limit verification
+                  </p>
+                </div>
+              </div>
+
+              {/* Dynamic Seat-Capacity Badge */}
+              <span
+                style={{
+                  padding: '4px 10px',
+                  borderRadius: '12px',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  background: isOvercrowded ? 'rgba(244, 63, 94, 0.2)' : 'rgba(16, 185, 129, 0.15)',
+                  color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                  border: `1px solid ${isOvercrowded ? 'var(--cvs-critical)' : 'rgba(16, 185, 129, 0.4)'}`,
+                  animation: isOvercrowded ? 'pulse-red 1s infinite' : 'none',
+                }}
+              >
+                {isOvercrowded ? 'Overcrowded — Do Not Board' : 'Seats Available'}
+              </span>
+            </div>
+
+            {/* Occupancy Count & Progress Bar */}
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)' }}>
+                Current Passenger Count: <strong style={{ color: 'var(--cvs-text-primary)' }}>{occupancy}</strong>
+              </span>
+              <span style={{ fontSize: '0.78rem', color: 'var(--cvs-text-muted)' }}>
+                Permitted Legal Limit: <strong style={{ color: 'var(--cvs-text-primary)' }}>{permittedCapacity} seats</strong>
+              </span>
+            </div>
+
+            <div
+              style={{
+                width: '100%',
+                height: '10px',
+                borderRadius: '6px',
+                background: 'var(--cvs-bg-elevated)',
+                overflow: 'hidden',
+                marginBottom: '10px',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  background: isOvercrowded
+                    ? 'var(--cvs-critical)'
+                    : occupancy > permittedCapacity * 0.8
+                    ? 'var(--cvs-accent-amber)'
+                    : 'var(--cvs-safe)',
+                  width: `${occupancyPercent}%`,
+                  transition: 'width 0.4s ease',
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                padding: '8px 12px',
+                borderRadius: '8px',
+                background: isOvercrowded ? 'rgba(244, 63, 94, 0.1)' : 'rgba(16, 185, 129, 0.08)',
+                border: `1px solid ${isOvercrowded ? 'rgba(244, 63, 94, 0.3)' : 'rgba(16, 185, 129, 0.25)'}`,
+                fontSize: '0.72rem',
+                color: isOvercrowded ? 'var(--cvs-critical)' : 'var(--cvs-text-secondary)',
+                lineHeight: 1.4,
+              }}
+            >
+              {isOvercrowded
+                ? '⚠ WARNING: Vehicle exceeds maximum legal passenger capacity under Motor Vehicles Act regulations. Boarding is not recommended.'
+                : `✓ ${availableSeats} seats currently open. Vehicle is within legal density parameters. Boarding is safe.`}
+            </div>
+          </div>
+        </div>
+
+        {/* ==================================================================
+            RIGHT COLUMN: Vehicle Safety Standard, Feedback & Panic SOS
+            ================================================================== */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Card 3: Route & Vehicle Safety Rating Card (SRS 10.2) */}
+          <div className="glass-card animate-fade-in-up" style={{ padding: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Shield size={18} style={{ color: 'var(--cvs-safe)' }} />
+                <div>
+                  <span style={{ fontSize: '0.92rem', fontWeight: 800 }}>Vehicle Safety Standard & Audit</span>
+                  <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                    Regulatory compliance verified by Transport Department
+                  </p>
+                </div>
+              </div>
+
+              <span
+                style={{
+                  padding: '3px 10px',
+                  borderRadius: '12px',
+                  background: 'rgba(16, 185, 129, 0.15)',
+                  color: 'var(--cvs-safe)',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  border: '1px solid rgba(16, 185, 129, 0.35)',
+                }}
+              >
+                GRADE A+ VERIFIED
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                gap: '12px',
+                alignItems: 'center',
+                marginBottom: '12px',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                  <div style={{ display: 'flex', color: 'var(--cvs-accent-amber)' }}>
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} size={16} fill="var(--cvs-accent-amber)" />
+                    ))}
+                  </div>
+                  <span style={{ fontSize: '0.95rem', fontWeight: 800, marginLeft: '4px' }}>4.9</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>(128 verified reviews)</span>
+                </div>
+                <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)' }}>
+                  Assigned Driver:{' '}
+                  <strong style={{ color: 'var(--cvs-text-primary)' }}>
+                    {driverData?.name || (vehicleReg === 'JK02-1234' ? 'Ramesh Kumar' : vehicleReg === 'JK01-5678' ? 'Tariq Ahmed' : 'Sunita Devi')}
+                  </strong>
+                </p>
+                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>
+                  Commercial License: {driverData?.license_number || 'DL-02-2018-9843'}
+                </p>
+              </div>
+
+              <div
+                style={{
+                  background: 'var(--cvs-bg-elevated)',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  textAlign: 'center',
+                  border: '1px solid var(--glass-border)',
+                }}
+              >
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
+                  DRIVER SAFETY SCORE
+                </p>
+                <p
+                  style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '1.75rem',
+                    fontWeight: 800,
+                    color: 'var(--cvs-safe)',
+                    lineHeight: 1.1,
+                  }}
+                >
+                  {driverData?.rolling_safety_score?.toFixed(1) || (vehicleReg === 'JK02-1234' ? '92.5' : vehicleReg === 'JK01-5678' ? '84.0' : '98.0')}
+                </p>
+                <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-secondary)' }}>out of 100 max points</span>
+              </div>
+            </div>
+
+            {/* Safety Guarantee Highlights */}
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                background: 'rgba(16, 185, 129, 0.08)',
+                border: '1px solid rgba(16, 185, 129, 0.25)',
+                fontSize: '0.72rem',
+                color: 'var(--cvs-text-secondary)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CheckCircle2 size={14} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
+                <span>On-Device Driver Monitoring (DMS) evaluates fatigue in RAM without cloud video storage (DPDP Act 2023 compliant).</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CheckCircle2 size={14} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
+                <span>Menger Curvature Physics alerts driver before hazardous NH-44 hairpin bends.</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CheckCircle2 size={14} style={{ color: 'var(--cvs-safe)', flexShrink: 0 }} />
+                <span>Tamper-evident Blackbox cryptographically chains all events with SHA-256 hashes.</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 4: Passenger Emergency Distress Panic SOS */}
+          <div style={{ width: '100%' }}>
+            <button
+              onClick={handlePassengerSos}
+              disabled={sosSending || sosSent}
+              className="btn btn-danger"
+              style={{
+                width: '100%',
+                padding: '14px',
+                fontSize: '0.95rem',
+                fontWeight: 800,
+                borderRadius: '14px',
+                boxShadow: '0 4px 18px rgba(244, 63, 94, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+              }}
+            >
+              <AlertOctagon size={20} />
+              {sosSent
+                ? '✓ PASSENGER SOS DISPATCHED TO FLEET CENTER'
+                : sosSending
+                ? 'DISPATCHING EMERGENCY DISTRESS…'
+                : 'PASSENGER EMERGENCY SOS / PANIC BEACON'}
+            </button>
+            {sosSent && (
+              <div
+                style={{
+                  marginTop: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(244, 63, 94, 0.15)',
+                  border: '1px solid var(--cvs-critical)',
+                  fontSize: '0.72rem',
+                  color: 'var(--cvs-text-primary)',
+                  lineHeight: 1.4,
+                }}
+              >
+                Emergency distress beacon dispatched to Police (112) and JKRTC Operations Hub with vehicle registration and current GPS coordinates. Maintain calm.
+              </div>
+            )}
+          </div>
+
+          {/* Card 5: Crowdsourced Trip Rating & Safety Feedback Form */}
+          <div className="glass-card animate-fade-in-up" style={{ padding: '16px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <ThumbsUp size={18} style={{ color: 'var(--cvs-accent-amber)' }} />
+              <div>
+                <span style={{ fontSize: '0.92rem', fontWeight: 800 }}>Crowdsourced Trip Rating & Safety Feedback</span>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
+                  Submit real-time observations to influence the driver's public safety score
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmitFeedback}>
+              {/* Star selector */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', marginRight: '4px' }}>
+                  Your Rating:
+                </span>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    type="button"
+                    key={star}
+                    onClick={() => setRating(star)}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px' }}
+                  >
+                    <Star
+                      size={22}
+                      fill={star <= rating ? 'var(--cvs-accent-amber)' : 'none'}
+                      color={star <= rating ? 'var(--cvs-accent-amber)' : 'var(--cvs-text-muted)'}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              {/* Quick Tags */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
+                {['Safe Driving', 'Clean Cabin', 'Punctual', 'Overcrowded', 'Harsh Cornering', 'Rash Driving'].map((tag) => (
+                  <button
+                    type="button"
+                    key={tag}
+                    onClick={() => toggleTag(tag)}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: '12px',
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      border: selectedTags.includes(tag)
+                        ? '1px solid var(--cvs-accent-amber)'
+                        : '1px solid var(--glass-border)',
+                      background: selectedTags.includes(tag)
+                        ? 'rgba(245, 158, 11, 0.18)'
+                        : 'rgba(255, 255, 255, 0.03)',
+                      color: selectedTags.includes(tag) ? 'var(--cvs-accent-amber)' : 'var(--cvs-text-secondary)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+
+              {/* Comments Area */}
+              <textarea
+                value={feedbackComment}
+                onChange={(e) => setFeedbackComment(e.target.value)}
+                placeholder="Share additional safety or comfort observations for this trip..."
+                rows={3}
+                style={{
+                  width: '100%',
+                  background: 'var(--cvs-bg-elevated)',
+                  border: '1px solid var(--glass-border)',
+                  borderRadius: '10px',
+                  padding: '10px',
+                  color: 'var(--cvs-text-primary)',
+                  fontSize: '0.78rem',
+                  marginBottom: '12px',
+                  resize: 'none',
+                }}
+              />
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn btn-primary"
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                }}
+              >
+                <Send size={14} />
+                {isSubmitting ? 'Submitting Review…' : 'Submit Passenger Review'}
+              </button>
+
+              {submissionSuccess && (
+                <p style={{ marginTop: '10px', fontSize: '0.72rem', color: 'var(--cvs-safe)', textAlign: 'center' }}>
+                  ✓ Thank you! Your feedback has been verified and registered on the fleet portal.
+                </p>
+              )}
+            </form>
+
+            {/* Recent Public Feedbacks */}
+            {recentFeedbacks.length > 0 && (
+              <div style={{ marginTop: '14px', borderTop: '1px solid var(--glass-border)', paddingTop: '10px' }}>
+                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)', marginBottom: '8px', fontWeight: 700 }}>
+                  Recent Verified Passenger Reviews:
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {recentFeedbacks.map((fb) => (
+                    <div
+                      key={fb.id}
+                      style={{
+                        background: 'var(--cvs-bg-elevated)',
+                        border: '1px solid var(--glass-border)',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        fontSize: '0.72rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '3px' }}>
+                        <div style={{ display: 'flex', color: 'var(--cvs-accent-amber)' }}>
+                          {[...Array(fb.rating || 5)].map((_, i) => (
+                            <Star key={i} size={11} fill="var(--cvs-accent-amber)" />
+                          ))}
+                        </div>
+                        <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>
+                          {new Date(fb.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <p style={{ color: 'var(--cvs-text-secondary)' }}>{fb.comment || 'Safe and smooth transit.'}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      <footer style={{ textAlign: 'center', marginTop: '12px', fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>
-        CVS Passenger Safety & Crowdsourced Transit Portal • SRS Section 10.2 Module
+      <footer
+        style={{
+          textAlign: 'center',
+          marginTop: '16px',
+          paddingTop: '12px',
+          borderTop: '1px solid var(--glass-border)',
+          fontSize: '0.65rem',
+          color: 'var(--cvs-text-muted)',
+        }}
+      >
+        CVS Passenger Safety & Crowdsourced Transit Portal • SRS Section 10.2 Module • All Edge AI Computations 100% Privacy Preserving
       </footer>
     </div>
   );
