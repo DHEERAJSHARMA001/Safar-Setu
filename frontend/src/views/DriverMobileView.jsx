@@ -91,6 +91,7 @@ function getSensorModeBadgeClass(mode) {
 export default function DriverMobileView({
   selectedVehicle = 'JK02-1234',
   onVehicleChange,
+  activeDriver,
 }) {
   // Sensor & Telemetry State
   const [sensorState, setSensorState] = useState(sensorEngine.getState());
@@ -133,13 +134,28 @@ export default function DriverMobileView({
 
   // Vehicle & Driver info
   const [vehicleReg, setVehicleReg] = useState(selectedVehicle || 'JK02-1234');
-  const [driverName, setDriverName] = useState('Ramesh Kumar');
-  const [driverId, setDriverId] = useState(1);
+  const [driverName, setDriverName] = useState(activeDriver?.name || 'Ramesh Kumar');
+  const [driverId, setDriverId] = useState(activeDriver?.id || 1);
   const [showDriverModal, setShowDriverModal] = useState(false);
   const [newDriverName, setNewDriverName] = useState('');
   const [newDriverLicense, setNewDriverLicense] = useState('');
   const [newVehicleReg, setNewVehicleReg] = useState('');
   const [isSubmittingDriver, setIsSubmittingDriver] = useState(false);
+
+  useEffect(() => {
+    if (activeDriver?.name) {
+      setDriverName(activeDriver.name);
+    }
+    if (activeDriver?.id) {
+      setDriverId(activeDriver.id);
+    }
+  }, [activeDriver]);
+
+  useEffect(() => {
+    if (selectedVehicle) {
+      setVehicleReg(selectedVehicle);
+    }
+  }, [selectedVehicle]);
 
   // Video preview element
   const videoRef = useRef(null);

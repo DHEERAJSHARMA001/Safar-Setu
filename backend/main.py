@@ -570,6 +570,7 @@ def create_driver(driver_in: DriverCreate, db: Session = Depends(get_db)):
 def register_or_update_vehicle(
     registration: str = Query(..., min_length=3, max_length=50),
     driver_id: Optional[int] = Query(None),
+    permitted_capacity: Optional[int] = Query(32),
     db: Session = Depends(get_db),
 ):
     """Registers a vehicle or links it to a newly created driver."""
@@ -578,13 +579,16 @@ def register_or_update_vehicle(
     if not vehicle:
         vehicle = Vehicle(
             registration=clean_reg,
-            permitted_capacity=32,
+            permitted_capacity=permitted_capacity or 32,
             assigned_driver_id=driver_id,
             sensor_mode="GPS_LOCKED",
         )
         db.add(vehicle)
-    elif driver_id:
-        vehicle.assigned_driver_id = driver_id
+    else:
+        if driver_id is not None:
+            vehicle.assigned_driver_id = driver_id
+        if permitted_capacity is not None:
+            vehicle.permitted_capacity = permitted_capacity
     db.commit()
     db.refresh(vehicle)
     return vehicle

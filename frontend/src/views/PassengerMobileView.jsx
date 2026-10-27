@@ -39,8 +39,15 @@ const NH44_STOPS = [
 export default function PassengerMobileView({
   selectedVehicle = 'JK02-1234',
   onVehicleChange,
+  passengerProfile,
 }) {
   const [vehicleReg, setVehicleReg] = useState(selectedVehicle || 'JK02-1234');
+
+  useEffect(() => {
+    if (selectedVehicle) {
+      setVehicleReg(selectedVehicle);
+    }
+  }, [selectedVehicle]);
   const [vehicleData, setVehicleData] = useState(null);
   const [driverData, setDriverData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -398,7 +405,7 @@ export default function PassengerMobileView({
             </div>
 
             <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-              Jammu • Srinagar • Express Priority
+              Jammu • Srinagar • Express Priority {passengerProfile?.name ? `• Passenger: ${passengerProfile.name} (${passengerProfile.seat || 'Seat Confirmed'})` : ''}
             </p>
           </div>
         </div>
