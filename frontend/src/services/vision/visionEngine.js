@@ -774,15 +774,15 @@ export class VisionEngine {
     if (this.mode === 'LIVE' && this.frontVideo && this.frontVideo.readyState >= 2) {
       ctx.drawImage(this.frontVideo, 0, 0, w, h);
     } else {
-      // Draw deterministic synthetic dark cockpit view
+      // Draw deterministic synthetic dark cockpit view (Warm Titanium Slate)
       const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#0f172a');
-      grad.addColorStop(1, '#1e293b');
+      grad.addColorStop(0, '#15181e');
+      grad.addColorStop(1, '#262c38');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
 
       // Stylized driver silhouette
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#2d3748';
       ctx.beginPath();
       ctx.arc(w / 2, h / 2 - 30, 70, 0, Math.PI * 2);
       ctx.fill();
@@ -791,7 +791,7 @@ export class VisionEngine {
       ctx.fill();
 
       // Steering wheel outline
-      ctx.strokeStyle = '#475569';
+      ctx.strokeStyle = '#3f4e65';
       ctx.lineWidth = 14;
       ctx.beginPath();
       ctx.arc(w / 2, h - 30, 110, Math.PI, Math.PI * 2);

@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   AlertOctagon,
   RefreshCw,
+  RotateCcw,
+  Camera,
   Database,
   Lock,
   Unlock,
@@ -23,34 +25,14 @@ import {
   Radio,
   Sliders,
   Sparkles,
+  Crosshair,
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  PointElement,
-  LineElement,
-} from 'chart.js';
+import { Chart as ChartJS, registerables } from 'chart.js';
 
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  PointElement,
-  LineElement,
-);
+// Register all Chart.js components and controllers (including BarController & DoughnutController)
+ChartJS.register(...registerables);
 
 export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
   // 1. Role State: FLEET_OPERATOR vs TRANSPORT_AUTHORITY
@@ -219,10 +201,11 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
         attributionControl: false,
       });
 
-      // CartoDB Dark Matter tile layer
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      // OpenStreetMap tile layer (No API key required) styled with dark-map-tiles filter
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
+        attribution: '&copy; OpenStreetMap contributors',
+        className: 'dark-map-tiles',
       }).addTo(map);
 
       // Fetch and draw pre-cached NH44 curve geometry from /api/gis/cached-tiles
@@ -243,7 +226,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
                 const props = feature.properties || {};
                 layer.bindPopup(`
                   <div style="font-size:11px;line-height:1.4;">
-                    <strong style="color:#22d3ee;">${props.name || 'High Risk Curve'}</strong><br/>
+                    <strong style="color:#fbbf24;">${props.name || 'High Risk Curve'}</strong><br/>
                     <strong>Curve ID:</strong> ${props.curve_id || 'NH44'}<br/>
                     <strong>Menger Radius (R):</strong> ${props.measured_menger_radius_m?.toFixed(1) || '—'} m<br/>
                     <strong>Max Safe Speed:</strong> ${props.designed_safe_speed_kmh?.toFixed(0) || '—'} km/h<br/>
@@ -366,7 +349,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor: '#111827',
+              backgroundColor: '#1d222b',
               borderColor: 'rgba(255, 255, 255, 0.1)',
               borderWidth: 1,
             },
@@ -406,9 +389,9 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
           datasets: [
             {
               data: hasData ? dataValues : [4, 2, 1, 1, 1, 1],
-              backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6'],
+              backgroundColor: ['#f43f5e', '#f59e0b', '#d97706', '#8b5cf6', '#e11d48', '#10b981'],
               borderWidth: 1,
-              borderColor: '#0a0e1a',
+              borderColor: '#15181e',
             },
           ],
         },
@@ -657,7 +640,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
                 fontWeight: 700,
                 border: 'none',
                 cursor: 'pointer',
-                background: activeRole === 'FLEET_OPERATOR' ? 'var(--cvs-accent-blue)' : 'transparent',
+                background: activeRole === 'FLEET_OPERATOR' ? '#d97706' : 'transparent',
                 color: activeRole === 'FLEET_OPERATOR' ? 'white' : 'var(--cvs-text-muted)',
                 transition: 'all 0.2s',
               }}
@@ -763,6 +746,38 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234' }) {
             <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#8b5cf6', display: 'inline-block' }} /> Tunnel IMU-DR Bus
             </span>
+            <button
+              onClick={() => {
+                const marker = vehicleMarkersRef.current[activeVehicleReg];
+                if (marker && mapInstanceRef.current) {
+                  mapInstanceRef.current.setView(marker.getLatLng(), 15, { animate: true });
+                } else if (mapInstanceRef.current) {
+                  // Fallback: search vehicles array
+                  const v = vehicles.find((x) => x.registration === activeVehicleReg);
+                  if (v && v.current_lat && v.current_lon) {
+                    mapInstanceRef.current.setView([v.current_lat, v.current_lon], 15, { animate: true });
+                  }
+                }
+              }}
+              style={{
+                background: 'rgba(245, 158, 11, 0.15)',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
+                color: '#fbbf24',
+                borderRadius: '6px',
+                padding: '2px 8px',
+                fontSize: '0.62rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                marginLeft: '8px',
+              }}
+              title="Pan and zoom map to the currently selected vehicle's live coordinates"
+            >
+              <Crosshair size={12} />
+              <span>Center on {activeVehicleReg}</span>
+            </button>
           </div>
         </div>
 

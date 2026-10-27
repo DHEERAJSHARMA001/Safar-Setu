@@ -25,7 +25,7 @@ export default function App() {
   const [selectedVehicle, setSelectedVehicle] = useState('JK02-1234');
 
   // Mobile Mockup Frame Toggle (for Evaluators on Desktop)
-  const [phoneFrameMode, setPhoneFrameMode] = useState(true);
+  const [phoneFrameMode, setPhoneFrameMode] = useState(false);
 
   // Backend Health State
   const [backendStatus, setBackendStatus] = useState('CHECKING'); // 'CONNECTED' | 'OFFLINE'
@@ -89,11 +89,11 @@ export default function App() {
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                background: 'linear-gradient(135deg, var(--cvs-accent-blue), var(--cvs-accent-cyan))',
+                background: 'linear-gradient(135deg, #f59e0b, #d97706)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 0 12px rgba(59, 130, 246, 0.4)',
+                boxShadow: '0 2px 10px rgba(245, 158, 11, 0.35)',
               }}
             >
               <Shield size={18} style={{ color: 'white' }} />
@@ -149,10 +149,10 @@ export default function App() {
                 cursor: 'pointer',
                 background:
                   activeModule === 'DRIVER'
-                    ? 'linear-gradient(135deg, var(--cvs-accent-blue), #2563eb)'
+                    ? 'linear-gradient(135deg, #f59e0b, #d97706)'
                     : 'transparent',
                 color: activeModule === 'DRIVER' ? 'white' : 'var(--cvs-text-secondary)',
-                boxShadow: activeModule === 'DRIVER' ? '0 2px 10px rgba(59, 130, 246, 0.4)' : 'none',
+                boxShadow: activeModule === 'DRIVER' ? '0 2px 10px rgba(245, 158, 11, 0.35)' : 'none',
                 transition: 'all 0.2s',
               }}
             >
@@ -203,10 +203,10 @@ export default function App() {
                 cursor: 'pointer',
                 background:
                   activeModule === 'ADMIN'
-                    ? 'linear-gradient(135deg, var(--cvs-accent-purple), #7c3aed)'
+                    ? 'linear-gradient(135deg, #475569, #334155)'
                     : 'transparent',
                 color: activeModule === 'ADMIN' ? 'white' : 'var(--cvs-text-secondary)',
-                boxShadow: activeModule === 'ADMIN' ? '0 2px 10px rgba(139, 92, 246, 0.4)' : 'none',
+                boxShadow: activeModule === 'ADMIN' ? '0 2px 10px rgba(71, 85, 105, 0.35)' : 'none',
                 transition: 'all 0.2s',
               }}
             >
@@ -285,8 +285,8 @@ export default function App() {
               minHeight: '780px',
               borderRadius: '42px',
               padding: '12px',
-              background: '#020408',
-              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 8px #1f293d, 0 0 0 10px #0a0e1a',
+              background: '#0d1017',
+              boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 8px #262c38, 0 0 0 10px #15181e',
               position: 'relative',
               overflow: 'hidden',
               display: 'flex',
@@ -298,7 +298,7 @@ export default function App() {
               style={{
                 width: '100px',
                 height: '18px',
-                background: '#0a0e1a',
+                background: '#15181e',
                 borderRadius: '12px',
                 margin: '0 auto 10px',
                 display: 'flex',
@@ -307,8 +307,8 @@ export default function App() {
                 gap: '8px',
               }}
             >
-              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#1e293b' }} />
-              <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: '#22d3ee', opacity: 0.7 }} />
+              <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#262c38' }} />
+              <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: '#f59e0b', opacity: 0.7 }} />
             </div>
 
             {/* Scrollable Mobile Viewport */}

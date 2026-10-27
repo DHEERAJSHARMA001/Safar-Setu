@@ -137,16 +137,17 @@ export default function PassengerMobileView({
         attributionControl: false,
       });
 
-      // CartoDB Dark Matter tile layer
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      // OpenStreetMap tile layer (No API key required) styled with dark-map-tiles filter
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
+        attribution: '&copy; OpenStreetMap contributors',
+        className: 'dark-map-tiles',
       }).addTo(map);
 
       // Route polyline connecting NH44 stops
       const routeCoords = NH44_STOPS.map((s) => [s.lat, s.lon]);
       L.polyline(routeCoords, {
-        color: '#3b82f6',
+        color: '#10b981',
         weight: 4,
         opacity: 0.8,
         dashArray: '4, 8',
@@ -156,7 +157,7 @@ export default function PassengerMobileView({
       NH44_STOPS.forEach((stop) => {
         const stopIcon = L.divIcon({
           className: 'stop-marker-icon',
-          html: `<div style="width:10px;height:10px;border-radius:50%;background:#22d3ee;border:2px solid white;box-shadow:0 0 8px #22d3ee;"></div>`,
+          html: `<div style="width:10px;height:10px;border-radius:50%;background:#10b981;border:2px solid white;box-shadow:0 0 8px rgba(16, 185, 129, 0.6);"></div>`,
           iconSize: [10, 10],
           iconAnchor: [5, 5],
         });
@@ -282,7 +283,7 @@ export default function PassengerMobileView({
         maxWidth: '480px',
         margin: '0 auto',
         borderRadius: '24px',
-        background: 'radial-gradient(ellipse at top, #111a2e 0%, #0a0e1a 100%)',
+        background: 'var(--cvs-bg-surface)',
         border: '1px solid var(--glass-border)',
       }}
     >
@@ -305,8 +306,8 @@ export default function PassengerMobileView({
               width: '36px',
               height: '36px',
               borderRadius: '10px',
-              background: 'rgba(34, 211, 238, 0.2)',
-              border: '1px solid rgba(34, 211, 238, 0.4)',
+              background: 'rgba(16, 185, 129, 0.15)',
+              border: '1px solid rgba(16, 185, 129, 0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -347,6 +348,10 @@ export default function PassengerMobileView({
         </select>
       </header>
 
+      {/* Responsive Passenger Grid: 1-col on Mobile, 2-col on Laptop/Desktop */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px', alignItems: 'start', marginBottom: '14px' }}>
+        {/* Left Column: Safety Score, Live Bus Tracker Map & Seat Occupancy */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {/* ====================================================================
           1. Route & Vehicle Safety Rating Card (SRS 10.2)
           ==================================================================== */}
@@ -565,9 +570,13 @@ export default function PassengerMobileView({
         </div>
       </div>
 
-      {/* ====================================================================
-          4. Passenger SOS / Panic Button & Trip Feedback Form (SRS 10.2)
-          ==================================================================== */}
+        </div>
+
+        {/* Right Column: SOS Panic Distress & Trip Feedback Form */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {/* ====================================================================
+              4. Passenger SOS / Panic Button & Trip Feedback Form (SRS 10.2)
+              ==================================================================== */}
       {/* (A) Instant Panic SOS */}
       <div style={{ marginBottom: '12px' }}>
         <button
@@ -731,6 +740,9 @@ export default function PassengerMobileView({
             </div>
           </div>
         )}
+      </div>
+
+        </div>
       </div>
 
       <footer style={{ textAlign: 'center', marginTop: '12px', fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>

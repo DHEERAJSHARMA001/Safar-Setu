@@ -5,44 +5,45 @@
    ============================================================================ */
 
 :root {
-  /* Brand palette — safety-oriented, high-contrast */
-  --cvs-bg-primary: #0a0e1a;
-  --cvs-bg-surface: #111827;
-  --cvs-bg-elevated: #1e293b;
-  --cvs-bg-glass: rgba(17, 24, 39, 0.85);
+  /* Brand palette — Executive Warm Titanium Slate & Burnished Amber (No Black, No Blue) */
+  --cvs-bg-primary: #15181e;
+  --cvs-bg-surface: #1d222b;
+  --cvs-bg-elevated: #262c38;
+  --cvs-bg-glass: rgba(29, 34, 43, 0.95);
 
-  --cvs-text-primary: #f1f5f9;
-  --cvs-text-secondary: #94a3b8;
-  --cvs-text-muted: #64748b;
+  --cvs-text-primary: #f9fafb;
+  --cvs-text-secondary: #cbd5e1;
+  --cvs-text-muted: #8e9bb0;
 
-  --cvs-accent-blue: #3b82f6;
-  --cvs-accent-cyan: #22d3ee;
+  /* Warm Precision Accents — Amber Gold & Burnished Titanium */
+  --cvs-accent-blue: #f59e0b;
+  --cvs-accent-cyan: #fbbf24;
   --cvs-accent-green: #10b981;
   --cvs-accent-amber: #f59e0b;
-  --cvs-accent-red: #ef4444;
+  --cvs-accent-red: #f43f5e;
   --cvs-accent-purple: #8b5cf6;
 
-  /* Safety status colours */
+  /* Safety Status Colors */
   --cvs-safe: #10b981;
   --cvs-advisory: #f59e0b;
-  --cvs-critical: #ef4444;
+  --cvs-critical: #f43f5e;
   --cvs-dead-reckoning: #8b5cf6;
 
-  /* Sensor mode indicators */
+  /* Sensor Mode Indicators */
   --cvs-gps-locked: #10b981;
   --cvs-imu-dr: #f59e0b;
-  --cvs-simulation: #3b82f6;
+  --cvs-simulation: #d97706;
   --cvs-offline: #64748b;
 
-  /* Glassmorphism */
+  /* Micro-Borders & Elevation */
   --glass-blur: 16px;
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.1);
 
-  /* Shadows */
-  --shadow-glow-green: 0 0 20px rgba(16, 185, 129, 0.3);
-  --shadow-glow-red: 0 0 20px rgba(239, 68, 68, 0.4);
-  --shadow-glow-amber: 0 0 20px rgba(245, 158, 11, 0.3);
-  --shadow-glow-blue: 0 0 20px rgba(59, 130, 246, 0.3);
+  /* Subtle Warm Shadows */
+  --shadow-glow-green: 0 4px 16px rgba(16, 185, 129, 0.25);
+  --shadow-glow-red: 0 4px 16px rgba(244, 63, 94, 0.25);
+  --shadow-glow-amber: 0 4px 16px rgba(245, 158, 11, 0.25);
+  --shadow-glow-blue: 0 4px 16px rgba(217, 119, 6, 0.2);
 
   /* Typography */
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
@@ -192,13 +193,14 @@ body {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--cvs-accent-blue), var(--cvs-accent-cyan));
-  color: white;
-  box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+  background: linear-gradient(135deg, var(--cvs-accent-amber), #d97706);
+  color: #15181e;
+  font-weight: 700;
+  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.25);
 }
 
 .btn-primary:hover {
-  box-shadow: 0 6px 25px rgba(59, 130, 246, 0.4);
+  box-shadow: 0 6px 25px rgba(245, 158, 11, 0.35);
   transform: translateY(-1px);
 }
 
@@ -307,9 +309,9 @@ body {
 .sensor-badge--dr .dot { background: var(--cvs-imu-dr); animation: pulse-amber 1.5s infinite; }
 
 .sensor-badge--sim {
-  background: rgba(59, 130, 246, 0.15);
+  background: rgba(217, 119, 6, 0.15);
   color: var(--cvs-simulation);
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  border: 1px solid rgba(217, 119, 6, 0.3);
 }
 .sensor-badge--sim .dot { background: var(--cvs-simulation); animation: pulse-green 3s infinite; }
 
@@ -381,4 +383,11 @@ body {
 
 .leaflet-popup-tip {
   background: var(--cvs-bg-surface) !important;
+}
+
+
+/* OpenStreetMap Dark Mode Tile Filter (Zero API Key Required) */
+.dark-map-tiles,
+.leaflet-tile-pane img.dark-map-tiles {
+  filter: brightness(0.6) invert(1) contrast(3) hue-rotate(180deg) saturate(0.12) brightness(0.78) !important;
 }

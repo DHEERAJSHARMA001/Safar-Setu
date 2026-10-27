@@ -28,6 +28,8 @@ import {
   Radio,
   Sliders,
   Check,
+  UserPlus,
+  X,
 } from 'lucide-react';
 
 import sensorEngine, { SensorMode } from '../services/sensors/sensorFusion';
@@ -121,6 +123,12 @@ export default function DriverMobileView({
   // Vehicle & Driver info
   const [vehicleReg, setVehicleReg] = useState(selectedVehicle || 'JK02-1234');
   const [driverName, setDriverName] = useState('Ramesh Kumar');
+  const [driverId, setDriverId] = useState(1);
+  const [showDriverModal, setShowDriverModal] = useState(false);
+  const [newDriverName, setNewDriverName] = useState('');
+  const [newDriverLicense, setNewDriverLicense] = useState('');
+  const [newVehicleReg, setNewVehicleReg] = useState('');
+  const [isSubmittingDriver, setIsSubmittingDriver] = useState(false);
 
   // Video preview element
   const videoRef = useRef(null);
@@ -151,33 +159,33 @@ export default function DriverMobileView({
 
   // Update backend vehicle configuration
   useEffect(() => {
-    let dName = 'Ramesh Kumar';
-    let dId = 1;
-    let vId = 1;
+    let currentDid = driverId;
     if (vehicleReg === 'JK01-5678') {
-      dName = 'Tariq Ahmed';
-      dId = 2;
-      vId = 2;
+      setDriverName('Tariq Ahmed');
+      currentDid = 2;
+      setDriverId(2);
       setPersonalSafetyScore(84.0);
     } else if (vehicleReg === 'JK14-9988') {
-      dName = 'Sunita Devi';
-      dId = 3;
-      vId = 3;
+      setDriverName('Sunita Devi');
+      currentDid = 3;
+      setDriverId(3);
       setPersonalSafetyScore(98.0);
-    } else {
+    } else if (vehicleReg === 'JK02-1234') {
+      setDriverName('Ramesh Kumar');
+      currentDid = 1;
+      setDriverId(1);
       setPersonalSafetyScore(92.5);
     }
-    setDriverName(dName);
 
     arbitrationEngine.metadata = {
       vehicleRegistration: vehicleReg,
-      vehicleId: vId,
-      driverId: dId,
+      vehicleId: currentDid,
+      driverId: currentDid,
     };
     blackboxStorage.setConfig({
       vehicleRegistration: vehicleReg,
-      vehicleId: vId,
-      driverId: dId,
+      vehicleId: currentDid,
+      driverId: currentDid,
     });
   }, [vehicleReg]);
 
@@ -314,7 +322,7 @@ export default function DriverMobileView({
                 speed: s.speedKmh || 0,
                 heading: s.heading || 0,
                 sensor_mode: s.sensorMode || 'GPS_LOCKED',
-                driver_id: vehicleReg === 'JK02-1234' ? 1 : vehicleReg === 'JK01-5678' ? 2 : 3,
+                driver_id: driverId,
                 cabin_occupancy: v.cabinOccupancy || 18,
                 active_advisory: activeAlert ? activeAlert.type : null,
               }),
@@ -344,6 +352,58 @@ export default function DriverMobileView({
   // ---------------------------------------------------------------------------
   // User Actions
   // ---------------------------------------------------------------------------
+
+  const handleRegisterDriver = async (e) => {
+    e.preventDefault();
+    if (!newDriverName.trim() || !newDriverLicense.trim()) return;
+    setIsSubmittingDriver(true);
+    try {
+      const res = await fetch('/api/drivers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newDriverName.trim(),
+          license_number: newDriverLicense.trim().toUpperCase(),
+          rolling_safety_score: 100.0,
+        }),
+      });
+      if (res.ok) {
+        const savedDriver = await res.json();
+        setDriverName(savedDriver.name);
+        setDriverId(savedDriver.id);
+        setPersonalSafetyScore(savedDriver.rolling_safety_score || 100.0);
+
+        const targetReg = (newVehicleReg.trim() || vehicleReg).toUpperCase();
+        await fetch(`/api/vehicles?registration=${encodeURIComponent(targetReg)}&driver_id=${savedDriver.id}`, {
+          method: 'POST',
+        });
+
+        setVehicleReg(targetReg);
+        if (onVehicleChange) onVehicleChange(targetReg);
+
+        arbitrationEngine.metadata = {
+          vehicleRegistration: targetReg,
+          vehicleId: savedDriver.id,
+          driverId: savedDriver.id,
+        };
+        blackboxStorage.setConfig({
+          vehicleRegistration: targetReg,
+          vehicleId: savedDriver.id,
+          driverId: savedDriver.id,
+        });
+
+        setShowDriverModal(false);
+        alert(`Driver registered! Shift assigned to ${savedDriver.name} on ${targetReg}.`);
+      } else {
+        alert('Could not register driver. Please verify backend status.');
+      }
+    } catch (err) {
+      console.error('Driver registration error:', err);
+      alert('Error registering driver.');
+    } finally {
+      setIsSubmittingDriver(false);
+    }
+  };
 
   const handleStartShift = async (useSim = false) => {
     alertActuator.unlockAudio();
@@ -516,12 +576,13 @@ export default function DriverMobileView({
       className={`driver-hud-container ${hudGlowClass}`}
       style={{
         minHeight: '100%',
-        padding: '12px',
-        maxWidth: '520px',
+        padding: '16px',
+        maxWidth: '1280px',
         margin: '0 auto',
-        border: `2px solid ${hudBorderColor}`,
-        borderRadius: '24px',
-        background: 'radial-gradient(ellipse at top, #131b2e 0%, #0a0e1a 100%)',
+        border: `1.5px solid ${hudBorderColor}`,
+        borderRadius: '16px',
+        background: 'var(--cvs-bg-surface)',
+        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
         transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
       }}
     >
@@ -545,8 +606,8 @@ export default function DriverMobileView({
                 width: '36px',
                 height: '36px',
                 borderRadius: '10px',
-                background: 'rgba(59, 130, 246, 0.2)',
-                border: '1px solid rgba(59, 130, 246, 0.4)',
+                background: 'rgba(245, 158, 11, 0.15)',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -590,8 +651,28 @@ export default function DriverMobileView({
                   Score: {personalSafetyScore.toFixed(0)}
                 </span>
               </div>
-              <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                Driver: <strong style={{ color: 'var(--cvs-text-primary)' }}>{driverName}</strong>
+              <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-secondary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span>Driver: <strong style={{ color: 'var(--cvs-text-primary)' }}>{driverName}</strong></span>
+                <button
+                  onClick={() => setShowDriverModal(true)}
+                  style={{
+                    background: 'rgba(245, 158, 11, 0.15)',
+                    border: '1px solid rgba(245, 158, 11, 0.3)',
+                    color: '#fbbf24',
+                    borderRadius: '4px',
+                    padding: '1px 6px',
+                    fontSize: '0.6rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                  }}
+                  title="Register new driver profile or change assigned vehicle"
+                >
+                  <UserPlus size={10} />
+                  <span>Register / Change</span>
+                </button>
               </p>
             </div>
           </div>
@@ -773,6 +854,10 @@ export default function DriverMobileView({
         </div>
       )}
 
+      {/* Responsive Cockpit Layout: Auto-stacks on Mobile, Wide 2-Column on Laptop/Desktop */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '16px', alignItems: 'start', marginBottom: '14px' }}>
+        {/* Left Column: Speedometer HUD, Safe Curve Limit & Infraction Testing */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
       {/* ====================================================================
           2. Primary Speed & Curve Anticipation HUD (High-Contrast Circular HUD)
           ==================================================================== */}
@@ -984,23 +1069,63 @@ export default function DriverMobileView({
         </div>
       </div>
 
-      {/* ====================================================================
-          4. Live Mobile Sensor & AI Telemetry Cards
-          ==================================================================== */}
+        </div>
+
+        {/* Right Column: AI Vision Preview, IMU Telemetry, Blackbox Outbox & SOS */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {/* ====================================================================
+              4. Live Mobile Sensor & AI Telemetry Cards
+              ==================================================================== */}
       {/* (A) Camera AI Preview (DMS + Passenger Occupancy) */}
       <div className="glass-card-sm" style={{ padding: '12px', marginBottom: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Camera size={14} style={{ color: 'var(--cvs-accent-cyan)' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Edge Vision DMS & Cabin Preview</span>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Edge AI Camera (DMS & Cabin)</span>
           </div>
-          <button
-            onClick={handleSwitchCameraFacing}
-            className="btn btn-ghost"
-            style={{ padding: '3px 8px', fontSize: '0.62rem' }}
-          >
-            {cameraFacing === 'user' ? 'Front: Driver DMS' : 'Rear: Cabin'}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {/* Live Camera Toggle Button */}
+            <button
+              onClick={async () => {
+                if (cameraActive) {
+                  await visionEngine.stopCameras();
+                  setCameraActive(false);
+                } else {
+                  setIsSimulation(false);
+                  const res = await visionEngine.startCameras({
+                    front: cameraFacing === 'user',
+                    rear: cameraFacing === 'environment',
+                  });
+                  setCameraActive(res.front || res.rear);
+                  if (res.front || res.rear) setIsStarted(true);
+                }
+              }}
+              style={{
+                padding: '3px 8px',
+                fontSize: '0.62rem',
+                borderRadius: '6px',
+                border: '1px solid',
+                borderColor: cameraActive ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                background: cameraActive ? 'rgba(244, 63, 94, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                color: cameraActive ? 'var(--cvs-critical)' : 'var(--cvs-safe)',
+                cursor: 'pointer',
+                fontWeight: 700,
+              }}
+              title="Activate or stop live smartphone camera"
+            >
+              {cameraActive ? '■ Stop Camera' : '● Start Real Camera'}
+            </button>
+
+            {/* Front vs Rear Camera Switch */}
+            <button
+              onClick={handleSwitchCameraFacing}
+              className="btn btn-ghost"
+              style={{ padding: '3px 8px', fontSize: '0.62rem' }}
+              title="Switch between front selfie camera (Driver DMS) and rear camera (Cabin/Road)"
+            >
+              {cameraFacing === 'user' ? 'Front: Face (DMS)' : 'Rear: Cabin / Road'}
+            </button>
+          </div>
         </div>
 
         {/* Video / Visual Preview Display */}
@@ -1008,10 +1133,10 @@ export default function DriverMobileView({
           style={{
             position: 'relative',
             width: '100%',
-            height: '110px',
+            height: '140px',
             borderRadius: '10px',
             overflow: 'hidden',
-            background: '#070b14',
+            background: '#15181e',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -1028,10 +1153,27 @@ export default function DriverMobileView({
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
           ) : (
-            <div style={{ textAlign: 'center', color: 'var(--cvs-text-muted)', fontSize: '0.7rem' }}>
-              <Camera size={24} style={{ margin: '0 auto 4px', opacity: 0.5 }} />
-              <p>Simulated Edge Vision Stream</p>
-              <span style={{ fontSize: '0.6rem' }}>In-Memory WASM Inference Active</span>
+            <div style={{ textAlign: 'center', color: 'var(--cvs-text-muted)', fontSize: '0.72rem', padding: '10px' }}>
+              <Camera size={26} style={{ margin: '0 auto 6px', color: 'var(--cvs-accent-cyan)', opacity: 0.8 }} />
+              <p style={{ fontWeight: 700, color: 'var(--cvs-text-primary)' }}>Live Camera Inactive</p>
+              <p style={{ fontSize: '0.62rem', marginTop: '2px' }}>
+                Tap <strong>Start Real Camera</strong> above to enable your phone camera
+              </p>
+              <button
+                onClick={async () => {
+                  setIsSimulation(false);
+                  const res = await visionEngine.startCameras({
+                    front: cameraFacing === 'user',
+                    rear: cameraFacing === 'environment',
+                  });
+                  setCameraActive(res.front || res.rear);
+                  if (res.front || res.rear) setIsStarted(true);
+                }}
+                className="btn btn-primary"
+                style={{ marginTop: '8px', padding: '4px 12px', fontSize: '0.65rem' }}
+              >
+                Turn On {cameraFacing === 'user' ? 'Front (Driver Face)' : 'Rear (Cabin)'} Camera
+              </button>
             </div>
           )}
 
@@ -1370,11 +1512,164 @@ export default function DriverMobileView({
           EMERGENCY DRIVER SOS
         </button>
       </div>
+        </div>
+      </div>
 
       {/* Footer info */}
       <div style={{ textAlign: 'center', marginTop: '10px', fontSize: '0.6rem', color: 'var(--cvs-text-muted)' }}>
         CVS Commercial Driver Edge Companion • SRS Section 10.1 Module
       </div>
+      {/* Driver Registration Modal */}
+      {showDriverModal && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.85)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 100,
+            padding: '16px',
+          }}
+        >
+          <div
+            className="glass-card"
+            style={{
+              width: '100%',
+              maxWidth: '380px',
+              padding: '20px',
+              borderRadius: '16px',
+              border: '1px solid var(--glass-border)',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.9)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <UserPlus size={18} style={{ color: 'var(--cvs-accent-cyan)' }} />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 800 }}>New Driver Registration</h3>
+              </div>
+              <button
+                onClick={() => setShowDriverModal(false)}
+                style={{ background: 'transparent', border: 'none', color: 'var(--cvs-text-muted)', cursor: 'pointer' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterDriver} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Driver Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter driver name (e.g. Rajesh Kumar)"
+                  value={newDriverName}
+                  onChange={(e) => setNewDriverName(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid var(--glass-border)',
+                    color: 'var(--cvs-text-primary)',
+                    fontSize: '0.8rem',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Commercial Driving License No.
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter license no. (e.g. DL-01-2026-0001)"
+                  value={newDriverLicense}
+                  onChange={(e) => setNewDriverLicense(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid var(--glass-border)',
+                    color: 'var(--cvs-text-primary)',
+                    fontSize: '0.8rem',
+                    textTransform: 'uppercase',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Assigned Vehicle Plate (Registration)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter vehicle plate (e.g. JK02-1234)"
+                  value={newVehicleReg}
+                  onChange={(e) => setNewVehicleReg(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid var(--glass-border)',
+                    color: 'var(--cvs-text-primary)',
+                    fontSize: '0.8rem',
+                    textTransform: 'uppercase',
+                  }}
+                />
+              </div>
+
+              <div style={{ marginTop: '8px', display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowDriverModal(false)}
+                  style={{
+                    flex: 1,
+                    padding: '8px',
+                    borderRadius: '8px',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid var(--glass-border)',
+                    color: 'var(--cvs-text-secondary)',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingDriver}
+                  style={{
+                    flex: 2,
+                    padding: '8px',
+                    borderRadius: '8px',
+                    background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                    border: 'none',
+                    color: 'white',
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    boxShadow: '0 2px 10px rgba(245, 158, 11, 0.35)',
+                  }}
+                >
+                  {isSubmittingDriver ? 'Registering…' : 'Register & Assign'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

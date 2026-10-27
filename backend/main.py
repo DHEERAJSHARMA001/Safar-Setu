@@ -24,6 +24,7 @@ from database import engine, get_db, init_db
 from models import Vehicle, Driver, ViolationEvent, AuditLog, PassengerFeedback
 from schemas import (
     VehicleResponse,
+    DriverCreate,
     DriverResponse,
     ViolationEventResponse,
     OutboxSyncRequest,
@@ -197,8 +198,13 @@ async def sync_outbox_events(
                 vehicle_id = vehicle.id
 
         # Late arrival check (NFR-1 / FR-12)
-        # If device was offline in mountain tunnel and flushes later
-        delta_seconds = (server_time - ev.timestamp_device).total_seconds()
+        # Normalize timezone to naive UTC to prevent offset-aware vs offset-naive TypeError
+        device_ts = (
+            ev.timestamp_device.replace(tzinfo=None)
+            if ev.timestamp_device.tzinfo is not None
+            else ev.timestamp_device
+        )
+        delta_seconds = max(0.0, (server_time - device_ts).total_seconds())
         is_late = delta_seconds > 15.0
 
         violation = ViolationEvent(
@@ -207,7 +213,7 @@ async def sync_outbox_events(
             driver_id=ev.driver_id,
             violation_type=ev.violation_type,
             severity=ev.severity,
-            timestamp_device=ev.timestamp_device,
+            timestamp_device=device_ts,
             timestamp_server=server_time,
             arrived_late=is_late,
             lat=ev.lat,
@@ -541,6 +547,47 @@ def get_vehicle_by_registration(registration: str, db: Session = Depends(get_db)
 @app.get("/api/drivers", response_model=List[DriverResponse], tags=["Fleet"])
 def list_drivers(db: Session = Depends(get_db)):
     return db.query(Driver).all()
+
+
+@app.post("/api/drivers", response_model=DriverResponse, status_code=status.HTTP_201_CREATED, tags=["Fleet"])
+def create_driver(driver_in: DriverCreate, db: Session = Depends(get_db)):
+    """Registers a new commercial vehicle driver in the fleet database."""
+    existing = db.query(Driver).filter(Driver.license_number == driver_in.license_number.strip().upper()).first()
+    if existing:
+        return existing
+    driver = Driver(
+        name=driver_in.name.strip(),
+        license_number=driver_in.license_number.strip().upper(),
+        rolling_safety_score=driver_in.rolling_safety_score or 100.0,
+    )
+    db.add(driver)
+    db.commit()
+    db.refresh(driver)
+    return driver
+
+
+@app.post("/api/vehicles", response_model=VehicleResponse, status_code=status.HTTP_201_CREATED, tags=["Fleet"])
+def register_or_update_vehicle(
+    registration: str = Query(..., min_length=3, max_length=50),
+    driver_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Registers a vehicle or links it to a newly created driver."""
+    clean_reg = registration.strip().upper()
+    vehicle = db.query(Vehicle).filter(Vehicle.registration == clean_reg).first()
+    if not vehicle:
+        vehicle = Vehicle(
+            registration=clean_reg,
+            permitted_capacity=32,
+            assigned_driver_id=driver_id,
+            sensor_mode="GPS_LOCKED",
+        )
+        db.add(vehicle)
+    elif driver_id:
+        vehicle.assigned_driver_id = driver_id
+    db.commit()
+    db.refresh(vehicle)
+    return vehicle
 
 
 @app.get("/api/violations", response_model=List[ViolationEventResponse], tags=["Fleet"])
