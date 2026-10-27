@@ -23,6 +23,41 @@ import DriverMobileView from './views/DriverMobileView';
 import PassengerMobileView from './views/PassengerMobileView';
 import AdminDashboardView from './views/AdminDashboardView';
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, errorInfo) {
+    console.error('ErrorBoundary caught error:', error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="cvs-card" style={{ padding: '24px', textAlign: 'center', margin: '20px auto', maxWidth: '600px' }}>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#c0392b', marginBottom: '8px' }}>
+            View Display Notice
+          </h3>
+          <p style={{ fontSize: '0.8rem', color: 'var(--cvs-text-secondary)', marginBottom: '14px' }}>
+            {this.state.error?.message || 'A temporary rendering error occurred.'}
+          </p>
+          <button
+            onClick={() => this.setState({ hasError: false, error: null })}
+            className="btn btn-primary"
+            style={{ padding: '8px 16px', fontSize: '0.8rem' }}
+          >
+            Reload View
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   // Navigation Modules: 'DRIVER' | 'PASSENGER' | 'ADMIN' | 'MAP' | 'REPORTS' | 'SETTINGS'
   const [activeModule, setActiveModule] = useState('DRIVER');
@@ -428,26 +463,28 @@ export default function App() {
             Active View Body
             ==================================================================== */}
         <main style={{ flex: 1, padding: '20px 24px', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
-          {activeModule === 'DRIVER' && (
-            <DriverMobileView
-              selectedVehicle={selectedVehicle}
-              onVehicleChange={setSelectedVehicle}
-            />
-          )}
+          <ErrorBoundary key={activeModule}>
+            {activeModule === 'DRIVER' && (
+              <DriverMobileView
+                selectedVehicle={selectedVehicle}
+                onVehicleChange={setSelectedVehicle}
+              />
+            )}
 
-          {activeModule === 'PASSENGER' && (
-            <PassengerMobileView
-              selectedVehicle={selectedVehicle}
-              onVehicleChange={setSelectedVehicle}
-            />
-          )}
+            {activeModule === 'PASSENGER' && (
+              <PassengerMobileView
+                selectedVehicle={selectedVehicle}
+                onVehicleChange={setSelectedVehicle}
+              />
+            )}
 
-          {(activeModule === 'ADMIN' || activeModule === 'MAP' || activeModule === 'REPORTS' || activeModule === 'SETTINGS') && (
-            <AdminDashboardView
-              selectedVehicle={selectedVehicle}
-              initialTab={activeModule === 'MAP' ? 'MAP' : activeModule === 'REPORTS' ? 'REPORTS' : activeModule === 'SETTINGS' ? 'VERIFY' : 'FLEET'}
-            />
-          )}
+            {(activeModule === 'ADMIN' || activeModule === 'MAP' || activeModule === 'REPORTS' || activeModule === 'SETTINGS') && (
+              <AdminDashboardView
+                selectedVehicle={selectedVehicle}
+                initialTab={activeModule === 'MAP' ? 'MAP' : activeModule === 'REPORTS' ? 'REPORTS' : activeModule === 'SETTINGS' ? 'VERIFY' : 'FLEET'}
+              />
+            )}
+          </ErrorBoundary>
         </main>
       </div>
     </div>

@@ -36,6 +36,7 @@ import {
   Lock,
   ChevronRight,
   Heart,
+  Sparkles,
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -988,35 +989,37 @@ export default function DriverMobileView({
           {/* Speed Dial + Speed Limit Circle */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', padding: '10px 0' }}>
             {/* Speed Gauge Arc */}
-            <div style={{ textAlign: 'center', position: 'relative' }}>
-              <svg width="140" height="85" viewBox="0 0 140 85">
-                <path
-                  d="M 15 75 A 55 55 0 0 1 125 75"
-                  fill="none"
-                  stroke="#e2e6de"
-                  strokeWidth="10"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M 15 75 A 55 55 0 0 1 125 75"
-                  fill="none"
-                  stroke={isCritical ? '#c0392b' : isAdvisory ? '#d97706' : '#c05634'}
-                  strokeWidth="10"
-                  strokeDasharray="172"
-                  strokeDashoffset={Math.max(0, 172 - (Math.min(speed, 100) / 100) * 172)}
-                  strokeLinecap="round"
-                  style={{ transition: 'stroke-dashoffset 0.3s ease' }}
-                />
-              </svg>
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: '4px' }}>
-                <span style={{ fontSize: '2.4rem', fontWeight: 900, lineHeight: 1, fontFamily: 'var(--font-mono)', color: actualSpeedColor }}>
-                  {speed}
-                </span>
-                <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--cvs-text-muted)' }}>
-                  km/h
-                </span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{ position: 'relative', width: '130px', height: '80px' }}>
+                <svg width="130" height="80" viewBox="0 0 130 80">
+                  <path
+                    d="M 15 70 A 50 50 0 0 1 115 70"
+                    fill="none"
+                    stroke="#e2e6de"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 15 70 A 50 50 0 0 1 115 70"
+                    fill="none"
+                    stroke={isCritical ? '#c0392b' : isAdvisory ? '#d97706' : '#c05634'}
+                    strokeWidth="10"
+                    strokeDasharray="157"
+                    strokeDashoffset={Math.max(0, 157 - (Math.min(speed, 100) / 100) * 157)}
+                    strokeLinecap="round"
+                    style={{ transition: 'stroke-dashoffset 0.3s ease' }}
+                  />
+                </svg>
+                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingTop: '10px' }}>
+                  <span style={{ fontSize: '2.2rem', fontWeight: 900, lineHeight: 1, fontFamily: 'var(--font-mono)', color: actualSpeedColor }}>
+                    {speed}
+                  </span>
+                  <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--cvs-text-muted)', textTransform: 'uppercase' }}>
+                    km/h
+                  </span>
+                </div>
               </div>
-              <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-secondary)', fontWeight: 600, marginTop: '4px' }}>
+              <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-secondary)', fontWeight: 600, marginTop: '6px' }}>
                 Current Speed
               </p>
             </div>

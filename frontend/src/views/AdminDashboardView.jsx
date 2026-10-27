@@ -26,6 +26,7 @@ import {
   Sliders,
   Sparkles,
   Crosshair,
+  Zap,
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
