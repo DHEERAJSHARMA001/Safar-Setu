@@ -19,6 +19,12 @@ import {
   Activity,
   Wifi,
   Compass,
+  PhoneCall,
+  Check,
+  Sparkles,
+  Wind,
+  Volume2,
+  Thermometer,
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -40,6 +46,7 @@ export default function PassengerMobileView({
   selectedVehicle = 'JK02-1234',
   onVehicleChange,
   passengerProfile,
+  subView = 'TRACKER',
 }) {
   const [vehicleReg, setVehicleReg] = useState(selectedVehicle || 'JK02-1234');
 
@@ -59,6 +66,9 @@ export default function PassengerMobileView({
   const [currentLat, setCurrentLat] = useState(33.08415);
   const [currentLon, setCurrentLon] = useState(75.32612);
 
+  // Seat layout state
+  const [selectedSeat, setSelectedSeat] = useState('14A');
+
   // Feedback Form State
   const [rating, setRating] = useState(5);
   const [selectedTags, setSelectedTags] = useState(['Safe Driving', 'Clean Cabin']);
@@ -75,6 +85,13 @@ export default function PassengerMobileView({
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const busMarkerRef = useRef(null);
+
+  // Invalidate Map size on subview switch
+  useEffect(() => {
+    if (subView === 'TRACKER' && mapInstanceRef.current) {
+      setTimeout(() => mapInstanceRef.current?.invalidateSize(), 100);
+    }
+  }, [subView]);
 
   // Sync vehicle prop
   useEffect(() => {
@@ -431,9 +448,12 @@ export default function PassengerMobileView({
       </div>
 
       {/* ====================================================================
-          4-STAT STRIP: Live Speed | Cabin Seats | Safety Score | Next Stop
+          SUB-VIEW 1: LIVE ROUTE TRACKING & TIMELINE (TRACKER)
           ==================================================================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+      {subView === 'TRACKER' && (
+        <>
+          {/* 4-STAT STRIP: Live Speed | Cabin Seats | Safety Score | Next Stop */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
         {/* Stat 1: Live Speed */}
         <div className="cvs-card" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div
@@ -699,91 +719,552 @@ export default function PassengerMobileView({
           </div>
         </div>
       </div>
+      </>
+      )}
 
       {/* ====================================================================
-          EMERGENCY PASSENGER SOS & REVIEWS SECTION
+          SUB-VIEW 2: CABIN OCCUPANCY & SEATING COMFORT (SEATS)
           ==================================================================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-        {/* Passenger SOS Button Card */}
-        <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-            Passenger Safety & Emergency
-          </h3>
-          <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)' }}>
-            Tap in case of immediate danger, rash driving, or onboard medical emergency:
-          </p>
-          <button
-            onClick={handlePassengerSos}
-            disabled={sosSending || sosSent}
+      {subView === 'SEATS' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Occupancy Hero Card */}
+          <div
+            className="cvs-card"
             style={{
-              width: '100%',
-              padding: '12px 16px',
-              borderRadius: '12px',
-              backgroundColor: '#c0392b',
-              color: '#ffffff',
-              border: 'none',
-              cursor: 'pointer',
-              fontWeight: 800,
-              fontSize: '0.85rem',
+              padding: '20px',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              boxShadow: '0 4px 12px rgba(192, 57, 43, 0.3)',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '16px',
             }}
           >
-            <AlertOctagon size={18} />
-            <span>{sosSent ? '✓ SOS Dispatched' : sosSending ? 'Dispatching…' : 'Passenger Emergency SOS'}</span>
-          </button>
-        </div>
-
-        {/* Feedback Card */}
-        <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-            Passenger Trip Feedback
-          </h3>
-          <form onSubmit={handleSubmitFeedback} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  type="button"
-                  key={star}
-                  onClick={() => setRating(star)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                >
-                  <Star
-                    size={18}
-                    fill={star <= rating ? '#d97706' : 'none'}
-                    color={star <= rating ? '#d97706' : '#cbd5e1'}
-                  />
-                </button>
-              ))}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <div
+                style={{
+                  width: '52px',
+                  height: '52px',
+                  borderRadius: '14px',
+                  backgroundColor: isOvercrowded ? '#fee2e2' : '#eaf3ec',
+                  color: isOvercrowded ? '#c0392b' : '#2e7d44',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Users size={26} />
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                    {occupancy} / {permittedCapacity} Seats Occupied
+                  </h3>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '100px',
+                      backgroundColor: isOvercrowded ? '#fee2e2' : '#eaf3ec',
+                      color: isOvercrowded ? '#c0392b' : '#2e7d44',
+                    }}
+                  >
+                    {isOvercrowded ? '⚠️ Overcrowded' : '✓ Compliant Capacity'}
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.75rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                  Stage Carriage Legal Permit: Max {permittedCapacity} Passengers • {availableSeats} Available Seats
+                </p>
+              </div>
             </div>
 
-            <textarea
-              value={feedbackComment}
-              onChange={(e) => setFeedbackComment(e.target.value)}
-              placeholder="Leave feedback on driving smoothness and cabin safety..."
-              rows={2}
-              style={{
-                width: '100%',
-                padding: '8px 10px',
-                borderRadius: '8px',
-                border: '1px solid var(--cvs-border)',
-                fontSize: '0.75rem',
-                outline: 'none',
-              }}
-            />
+            {/* Progress bar */}
+            <div style={{ minWidth: '220px', flex: '1 1 240px', maxWidth: '380px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '6px' }}>
+                <span style={{ color: 'var(--cvs-text-muted)' }}>Occupancy Rate:</span>
+                <strong style={{ color: isOvercrowded ? '#c0392b' : '#2e7d44' }}>{occupancyPercent.toFixed(0)}%</strong>
+              </div>
+              <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--cvs-border)', borderRadius: '100px', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: `${occupancyPercent}%`,
+                    height: '100%',
+                    backgroundColor: isOvercrowded ? '#c0392b' : occupancyPercent > 75 ? '#d97706' : '#2e7d44',
+                    borderRadius: '100px',
+                    transition: 'width 0.4s ease',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
 
-            <button type="submit" disabled={isSubmitting} className="btn btn-primary" style={{ padding: '6px 14px', fontSize: '0.75rem' }}>
-              {isSubmitting ? 'Submitting…' : 'Submit Review'}
-            </button>
-            {submissionSuccess && (
-              <p style={{ fontSize: '0.7rem', color: '#2e7d44' }}>✓ Thank you for submitting trip feedback.</p>
-            )}
-          </form>
+          {/* Interactive Cabin Seating Map & Environmental Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            {/* Visual Bus Floorplan (2x2 Layout) */}
+            <div className="cvs-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Bus size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                  <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Bus Cabin Seating Floorplan</h4>
+                </div>
+                <span style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)' }}>2x2 Configuration</span>
+              </div>
+
+              {/* Front of Bus indicator */}
+              <div
+                style={{
+                  padding: '8px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--cvs-bg-elevated)',
+                  textAlign: 'center',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  color: 'var(--cvs-text-muted)',
+                  border: '1px dashed var(--cvs-border)',
+                }}
+              >
+                ▲ FRONT OF BUS / DRIVER CABIN (Ramesh Kumar)
+              </div>
+
+              {/* 8 Rows of Seats */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '8px 0' }}>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((row) => {
+                  const seatA = `${row}A`;
+                  const seatB = `${row}B`;
+                  const seatC = `${row}C`;
+                  const seatD = `${row}D`;
+                  const mySeat = passengerProfile?.seat ? passengerProfile.seat.split(' ')[0] : '14A';
+
+                  const getSeatColor = (seatId) => {
+                    if (seatId === mySeat || (row === 4 && seatId === '4A')) {
+                      return { bg: '#2563eb', color: '#ffffff', label: 'My Seat' };
+                    }
+                    const isOccupied = [1, 2, 3, 5, 7].includes(row) && ['A', 'C'].includes(seatId.slice(-1));
+                    if (isOccupied) {
+                      return { bg: '#e2e8f0', color: '#64748b', label: 'Occupied' };
+                    }
+                    return { bg: '#eaf3ec', color: '#2e7d44', label: 'Open' };
+                  };
+
+                  return (
+                    <div key={row} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                      {/* Left Side: Window A + Aisle B */}
+                      <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
+                        {[seatA, seatB].map((sid) => {
+                          const sc = getSeatColor(sid);
+                          const isSel = selectedSeat === sid;
+                          return (
+                            <button
+                              key={sid}
+                              type="button"
+                              onClick={() => setSelectedSeat(sid)}
+                              style={{
+                                flex: 1,
+                                padding: '8px 4px',
+                                borderRadius: '8px',
+                                border: isSel ? '2px solid var(--cvs-accent-terracotta)' : '1px solid var(--cvs-border)',
+                                backgroundColor: sc.bg,
+                                color: sc.color,
+                                cursor: 'pointer',
+                                fontSize: '0.72rem',
+                                fontWeight: 800,
+                                textAlign: 'center',
+                                transition: 'transform 0.15s ease',
+                              }}
+                            >
+                              {sid}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Center Aisle */}
+                      <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)', width: '28px', textAlign: 'center' }}>
+                        Row {row}
+                      </span>
+
+                      {/* Right Side: Aisle C + Window D */}
+                      <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
+                        {[seatC, seatD].map((sid) => {
+                          const sc = getSeatColor(sid);
+                          const isSel = selectedSeat === sid;
+                          return (
+                            <button
+                              key={sid}
+                              type="button"
+                              onClick={() => setSelectedSeat(sid)}
+                              style={{
+                                flex: 1,
+                                padding: '8px 4px',
+                                borderRadius: '8px',
+                                border: isSel ? '2px solid var(--cvs-accent-terracotta)' : '1px solid var(--cvs-border)',
+                                backgroundColor: sc.bg,
+                                color: sc.color,
+                                cursor: 'pointer',
+                                fontSize: '0.72rem',
+                                fontWeight: 800,
+                                textAlign: 'center',
+                                transition: 'transform 0.15s ease',
+                              }}
+                            >
+                              {sid}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Floorplan Legend */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid var(--cvs-border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.68rem' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '4px', backgroundColor: '#2563eb' }} />
+                  <span>Your Booked Seat</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.68rem' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '4px', backgroundColor: '#eaf3ec', border: '1px solid #2e7d44' }} />
+                  <span>Available Open Seat</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.68rem' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '4px', backgroundColor: '#e2e8f0' }} />
+                  <span>Occupied</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Cabin Environment & Passenger Flow Forecaster */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Comfort & Environment */}
+              <div className="cvs-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Sparkles size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                  <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Onboard Cabin Environment</h4>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Thermometer size={20} style={{ color: '#2563eb' }} />
+                    <div>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>AC Temperature</span>
+                      <p style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>22°C</p>
+                      <span style={{ fontSize: '0.62rem', color: '#2e7d44' }}>Optimal Cooling</span>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Wind size={20} style={{ color: '#2e7d44' }} />
+                    <div>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Cabin Air Quality</span>
+                      <p style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>AQI 38</p>
+                      <span style={{ fontSize: '0.62rem', color: '#2e7d44' }}>Fresh & Filtered</span>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Volume2 size={20} style={{ color: '#d97706' }} />
+                    <div>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Noise Level</span>
+                      <p style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>62 dB</p>
+                      <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>Quiet Highway Ride</span>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '12px', borderRadius: '10px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Shield size={20} style={{ color: '#2e7d44' }} />
+                    <div>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Sanitization Rating</span>
+                      <p style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>98%</p>
+                      <span style={{ fontSize: '0.62rem', color: '#2e7d44' }}>Verified at Depot</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Stop-by-Stop Passenger Influx Forecaster */}
+              <div className="cvs-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Clock size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                  <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Stop-by-Stop Influx Forecast</h4>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>Patnitop Pass (Approaching)</p>
+                      <span style={{ fontSize: '0.66rem', color: 'var(--cvs-text-muted)' }}>ETA 15 min</span>
+                    </div>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#2e7d44' }}>+2 Boarding / 0 Exit</span>
+                  </div>
+
+                  <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>Batote Bypass</p>
+                      <span style={{ fontSize: '0.66rem', color: 'var(--cvs-text-muted)' }}>ETA 35 min</span>
+                    </div>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#c05634' }}>-4 Exit / +1 Boarding</span>
+                  </div>
+
+                  <div style={{ padding: '10px 12px', borderRadius: '8px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>Ramban Terminal</p>
+                      <span style={{ fontSize: '0.66rem', color: 'var(--cvs-text-muted)' }}>ETA 1h 15m</span>
+                    </div>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#2563eb' }}>Major Intermediate Halt</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* ====================================================================
+          SUB-VIEW 3: TRIP RATING, REVIEWS & EMERGENCY SOS (FEEDBACK)
+          ==================================================================== */}
+      {subView === 'FEEDBACK' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Emergency Passenger SOS Card */}
+          <div
+            className="cvs-card"
+            style={{
+              padding: '20px',
+              border: '2px solid #fee2e2',
+              backgroundColor: '#fffaf8',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <AlertOctagon size={24} style={{ color: '#c0392b' }} />
+              <div>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#c0392b' }}>
+                  Direct Passenger Emergency Assistance (SOS)
+                </h3>
+                <p style={{ fontSize: '0.75rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                  Tap below in case of rash or reckless driving, medical distress, or cabin safety danger:
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+              <button
+                onClick={handlePassengerSos}
+                disabled={sosSending || sosSent}
+                style={{
+                  flex: '2 1 240px',
+                  padding: '14px 20px',
+                  borderRadius: '12px',
+                  backgroundColor: '#c0392b',
+                  color: '#ffffff',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontWeight: 800,
+                  fontSize: '0.9rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  boxShadow: '0 4px 14px rgba(192, 57, 43, 0.35)',
+                }}
+              >
+                <AlertOctagon size={20} />
+                <span>{sosSent ? '✓ Emergency Distress Alert Dispatched to Authority' : sosSending ? 'Dispatching Distress...' : 'Broadcast Immediate Emergency SOS'}</span>
+              </button>
+
+              <a
+                href="tel:112"
+                style={{
+                  flex: '1 1 140px',
+                  padding: '14px 16px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--cvs-bg-elevated)',
+                  border: '1px solid var(--cvs-border)',
+                  color: 'var(--cvs-text-primary)',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  textDecoration: 'none',
+                }}
+              >
+                <PhoneCall size={16} style={{ color: '#2e7d44' }} />
+                <span>Dial 112 (Police)</span>
+              </a>
+
+              <a
+                href="tel:1073"
+                style={{
+                  flex: '1 1 140px',
+                  padding: '14px 16px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--cvs-bg-elevated)',
+                  border: '1px solid var(--cvs-border)',
+                  color: 'var(--cvs-text-primary)',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  textDecoration: 'none',
+                }}
+              >
+                <PhoneCall size={16} style={{ color: '#d97706' }} />
+                <span>NH44 Helpline 1073</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Feedback Form & Recent Community Reviews */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            {/* Rating Submission Form */}
+            <div className="cvs-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Star size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 800 }}>Submit Trip & Driver Safety Review</h4>
+              </div>
+
+              <form onSubmit={handleSubmitFeedback} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div>
+                  <label style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)', display: 'block', marginBottom: '6px' }}>
+                    Driver Performance Rating:
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        type="button"
+                        key={star}
+                        onClick={() => setRating(star)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      >
+                        <Star
+                          size={24}
+                          fill={star <= rating ? '#d97706' : 'none'}
+                          color={star <= rating ? '#d97706' : '#cbd5e1'}
+                        />
+                      </button>
+                    ))}
+                    <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#d97706', marginLeft: '6px' }}>
+                      {rating} of 5 Stars
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)', display: 'block', marginBottom: '6px' }}>
+                    Select Safety Compliments or Observations:
+                  </label>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    {['Safe Speed in Curves', 'Smooth Braking', 'Clean Bus', 'Punctual Departure', 'Polite Driver', 'Comfortable AC'].map((tag) => {
+                      const isSel = selectedTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            if (isSel) setSelectedTags(selectedTags.filter((t) => t !== tag));
+                            else setSelectedTags([...selectedTags, tag]);
+                          }}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: '100px',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            border: `1px solid ${isSel ? 'var(--cvs-accent-terracotta)' : 'var(--cvs-border)'}`,
+                            backgroundColor: isSel ? 'var(--cvs-accent-terracotta)' : 'var(--cvs-bg-elevated)',
+                            color: isSel ? '#ffffff' : 'var(--cvs-text-secondary)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)', display: 'block', marginBottom: '6px' }}>
+                    Detailed Trip Comments:
+                  </label>
+                  <textarea
+                    value={feedbackComment}
+                    onChange={(e) => setFeedbackComment(e.target.value)}
+                    placeholder="Share feedback on highway curve stability, passenger comfort, or cabin cleanliness..."
+                    rows={3}
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      borderRadius: '10px',
+                      border: '1px solid var(--cvs-border)',
+                      fontSize: '0.78rem',
+                      outline: 'none',
+                    }}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="btn btn-primary"
+                  style={{ padding: '9px 18px', fontSize: '0.8rem', fontWeight: 700 }}
+                >
+                  {isSubmitting ? 'Submitting…' : 'Submit Verified Passenger Review'}
+                </button>
+
+                {submissionSuccess && (
+                  <p style={{ fontSize: '0.74rem', color: '#2e7d44', fontWeight: 700 }}>
+                    ✓ Thank you! Your review has been logged to the route safety ledger.
+                  </p>
+                )}
+              </form>
+            </div>
+
+            {/* Community Reviews Feed */}
+            <div className="cvs-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Award size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                  <h4 style={{ fontSize: '0.95rem', fontWeight: 800 }}>Verified Community Reviews</h4>
+                </div>
+                <span style={{ fontSize: '0.68rem', color: '#2e7d44', fontWeight: 700 }}>
+                  4.8 ★ Fleet Average
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '340px', overflowY: 'auto' }}>
+                {[
+                  { name: 'Kavita M.', seat: '8B', time: 'Yesterday', rating: 5, comment: 'Driver navigated the Patnitop mountain curves very smoothly. Comfortable and felt very safe.' },
+                  { name: 'Sanjay S.', seat: '12C', time: '2 days ago', rating: 5, comment: 'Punctual departure from Jammu Central. Bus cabin was clean and well air-conditioned.' },
+                  { name: 'Amit Verma', seat: '4A', time: '3 days ago', rating: 4, comment: 'Good driving within safe speed limits. Sound alert for sharp curves kept driver alert.' },
+                ].map((rev, idx) => (
+                  <div key={idx} style={{ padding: '10px 12px', borderRadius: '10px', backgroundColor: 'var(--cvs-bg-elevated)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>{rev.name}</span>
+                        <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>• Seat {rev.seat}</span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '2px' }}>
+                        {[...Array(rev.rating)].map((_, i) => (
+                          <Star key={i} size={12} fill="#d97706" color="#d97706" />
+                        ))}
+                      </div>
+                    </div>
+                    <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)' }}>{rev.comment}</p>
+                    <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>Verified Passenger • {rev.time}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

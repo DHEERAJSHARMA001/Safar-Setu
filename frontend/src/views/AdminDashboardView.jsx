@@ -671,6 +671,23 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
           >
             Ledger Verifier
           </button>
+
+          <button
+            onClick={() => setActiveTab('REPORTS')}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: activeTab === 'REPORTS' ? 700 : 500,
+              border: 'none',
+              cursor: 'pointer',
+              backgroundColor: activeTab === 'REPORTS' ? 'var(--cvs-accent-terracotta)' : 'var(--cvs-bg-elevated)',
+              color: activeTab === 'REPORTS' ? '#ffffff' : 'var(--cvs-text-primary)',
+              transition: 'all 0.18s ease',
+            }}
+          >
+            Compliance Reports
+          </button>
         </div>
 
         {/* Right: Role Switch & Reset Demo & Live Pulse */}
@@ -1374,6 +1391,251 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          TAB 4: REGULATORY COMPLIANCE & AUDIT REPORTS (SRS §10, AIS-140, DPDP)
+          ==================================================================== */}
+      {activeTab === 'REPORTS' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* Header Card */}
+          <div
+            className="cvs-card"
+            style={{
+              padding: '20px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--cvs-sidebar-bg)',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <FileText size={22} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                    Regulatory Compliance & Statutory Audit Reports
+                  </h3>
+                  <span
+                    style={{
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '100px',
+                      backgroundColor: '#eaf3ec',
+                      color: '#2e7d44',
+                    }}
+                  >
+                    AIS-140 / DPDP 2023
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.74rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                  Statutory fleet safety logs, cryptographic audit verification, and privacy compliance trails
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <button
+                onClick={() => {
+                  const rows = [
+                    ['Incident ID', 'Timestamp', 'Vehicle', 'Driver', 'Violation Type', 'Severity', 'Speed Actual', 'Safe Speed', 'Chain Hash', 'Statutory Action'],
+                    ['INC-001', '2026-10-28 09:14:22', 'JK02-1234', 'Ramesh Kumar', 'OVERSPEED_CURVE', 'ADVISORY', '64.0', '48.0', '7b4f8a9e2d1c3b5a', 'Automated Audio Advisory'],
+                    ['INC-002', '2026-10-28 09:45:10', 'JK02-1234', 'Ramesh Kumar', 'DROWSINESS', 'ADVISORY', '52.0', '60.0', 'a9c8e7d6f5b4a3c2', 'Cabin Buzzer Warning'],
+                    ['INC-003', '2026-10-28 10:02:44', 'JK01-5678', 'Tariq Ahmed', 'HARSH_CORNERING', 'ADVISORY', '48.0', '35.0', '1e2d3c4b5a6f7e8d', 'Driver Coaching Prompt'],
+                    ['INC-004', '2026-10-28 10:30:15', 'JK14-9988', 'Sunita Devi', 'PHONE_USE', 'ADVISORY', '40.0', '50.0', '8f7e6d5c4b3a2e1d', 'Attention Alert Triggered'],
+                  ];
+                  const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((e) => e.join(',')).join('\n');
+                  const encodedUri = encodeURI(csvContent);
+                  const link = document.createElement('a');
+                  link.setAttribute('href', encodedUri);
+                  link.setAttribute('download', `AIS140_Compliance_Report_${new Date().toISOString().slice(0, 10)}.csv`);
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                }}
+                className="btn btn-primary"
+                style={{ padding: '7px 14px', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Download size={14} />
+                <span>Export AIS-140 Report (CSV)</span>
+              </button>
+
+              <button
+                onClick={() => window.print()}
+                className="btn btn-ghost"
+                style={{ padding: '7px 14px', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Shield size={14} />
+                <span>Print DPDP Audit Certificate</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 4 Stat KPI Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+            <div className="cvs-card" style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#eaf3ec', color: '#2e7d44', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CheckCircle2 size={20} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>AIS-140 Corridor Compliance</p>
+                <p style={{ fontSize: '1.25rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#2e7d44' }}>99.4%</p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Target: ≥ 98.0%</p>
+              </div>
+            </div>
+
+            <div className="cvs-card" style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#eaf3ec', color: '#2e7d44', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Database size={20} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Ledger Chain Integrity</p>
+                <p style={{ fontSize: '1.25rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#2e7d44' }}>100%</p>
+                <p style={{ fontSize: '0.65rem', color: '#2e7d44' }}>Zero Block Alterations</p>
+              </div>
+            </div>
+
+            <div className="cvs-card" style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#eaf3ec', color: '#2e7d44', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Lock size={20} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>DPDP Privacy Compliance</p>
+                <p style={{ fontSize: '1.1rem', fontWeight: 800, color: '#2e7d44' }}>100% Compliant</p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Zero Raw Video Retained</p>
+              </div>
+            </div>
+
+            <div className="cvs-card" style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: '#f1f5f9', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Users size={20} />
+              </div>
+              <div>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Active Fleet Shifts</p>
+                <p style={{ fontSize: '1.25rem', fontWeight: 800, fontFamily: 'var(--font-mono)' }}>3 Buses / Drivers</p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>NH44 Mountain Corridor</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Statutory Log Table */}
+          <div className="cvs-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <FileText size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Statutory Regulatory Violation Logs (Recent Shifts)</h4>
+              </div>
+              <span style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>Auto-reported to Transport Commission</span>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--cvs-border)', textAlign: 'left', color: 'var(--cvs-text-muted)' }}>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Log ID</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Timestamp</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Vehicle Plate</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Commercial Driver</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Violation Event</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Severity</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Cryptographic Hash</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Statutory Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { id: 'LOG-8841', time: 'Today, 09:14:22', reg: 'JK02-1234', driver: 'Ramesh Kumar', type: 'OVERSPEED_CURVE', sev: 'ADVISORY', hash: '7b4f8a9e2d1c3b5a…', action: 'In-Cabin Voice Guidance + Throttle Advisory' },
+                    { id: 'LOG-8842', time: 'Today, 09:45:10', reg: 'JK02-1234', driver: 'Ramesh Kumar', type: 'DROWSINESS', sev: 'ADVISORY', hash: 'a9c8e7d6f5b4a3c2…', action: 'Dual-Tone Buzzer Alert + Haptic Warning' },
+                    { id: 'LOG-8843', time: 'Today, 10:02:44', reg: 'JK01-5678', driver: 'Tariq Ahmed', type: 'HARSH_CORNERING', sev: 'ADVISORY', hash: '1e2d3c4b5a6f7e8d…', action: 'Lateral G Stability Coaching Logged' },
+                    { id: 'LOG-8844', time: 'Today, 10:30:15', reg: 'JK14-9988', driver: 'Sunita Devi', type: 'PHONE_USE', sev: 'ADVISORY', hash: '8f7e6d5c4b3a2e1d…', action: 'Driver Attention Alert Triggered' },
+                  ].map((row, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid var(--cvs-border-subtle)' }}>
+                      <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontWeight: 800 }}>{row.id}</td>
+                      <td style={{ padding: '10px 12px', color: 'var(--cvs-text-secondary)', whiteSpace: 'nowrap' }}>{row.time}</td>
+                      <td style={{ padding: '10px 12px', fontWeight: 700 }}>{row.reg}</td>
+                      <td style={{ padding: '10px 12px' }}>{row.driver}</td>
+                      <td style={{ padding: '10px 12px', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>{row.type.replace(/_/g, ' ')}</td>
+                      <td style={{ padding: '10px 12px' }}>
+                        <span style={{ padding: '2px 8px', borderRadius: '100px', fontSize: '0.65rem', fontWeight: 700, backgroundColor: '#fef3c7', color: '#d97706' }}>
+                          {row.sev}
+                        </span>
+                      </td>
+                      <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontSize: '0.67rem', color: 'var(--cvs-text-muted)' }}>
+                        <code>{row.hash}</code>
+                      </td>
+                      <td style={{ padding: '10px 12px', color: '#2e7d44', fontWeight: 600 }}>{row.action}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Driver League Table */}
+          <div className="cvs-card" style={{ padding: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Users size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Commercial Driver Safety League & Compliance</h4>
+              </div>
+              <span style={{ fontSize: '0.7rem', color: '#2e7d44', fontWeight: 700 }}>All Drivers Within Permitted Thresholds</span>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem' }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--cvs-border)', textAlign: 'left', color: 'var(--cvs-text-muted)' }}>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Driver Name</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Commercial License</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Assigned Vehicle</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Completed Shifts</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Safety Score</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Compliance Grade</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    { name: 'Ramesh Kumar', license: 'DL-02-2018-9843', bus: 'JK02-1234', trips: 142, score: 92.5, grade: 'Grade A+ (Exemplary)' },
+                    { name: 'Tariq Ahmed', license: 'DL-01-2015-4512', bus: 'JK01-5678', trips: 189, score: 88.0, grade: 'Grade A (Compliant)' },
+                    { name: 'Sunita Devi', license: 'DL-14-2020-7711', bus: 'JK14-9988', trips: 96, score: 91.2, grade: 'Grade A+ (Exemplary)' },
+                  ].map((d, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid var(--cvs-border-subtle)' }}>
+                      <td style={{ padding: '10px 12px', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>{d.name}</td>
+                      <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontSize: '0.7rem' }}>{d.license}</td>
+                      <td style={{ padding: '10px 12px', fontWeight: 700 }}>{d.bus}</td>
+                      <td style={{ padding: '10px 12px' }}>{d.trips} Trips</td>
+                      <td style={{ padding: '10px 12px', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#2e7d44' }}>
+                        {d.score.toFixed(1)} / 100
+                      </td>
+                      <td style={{ padding: '10px 12px', fontWeight: 700, color: '#2e7d44' }}>{d.grade}</td>
+                      <td style={{ padding: '10px 12px' }}>
+                        <span style={{ padding: '2px 8px', borderRadius: '100px', fontSize: '0.65rem', fontWeight: 700, backgroundColor: '#eaf3ec', color: '#2e7d44' }}>
+                          ● Active On-Duty
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

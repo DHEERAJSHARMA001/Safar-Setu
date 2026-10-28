@@ -155,8 +155,8 @@ export default function App() {
     }
   });
 
-  // Mobile sidebar drawer open/close
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Mobile & Desktop sidebar visibility
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window !== 'undefined' ? window.innerWidth >= 768 : true));
 
   // Backend Health State
   const [backendStatus, setBackendStatus] = useState('CHECKING'); // 'CONNECTED' | 'OFFLINE'
@@ -638,10 +638,19 @@ export default function App() {
   // --------------------------------------------------------------------------
   const getHeaderInfo = () => {
     switch (authRole) {
-      case 'DRIVER':
+      case 'DRIVER': {
+        let subTitleText = 'Driving Speed HUD & Curves';
+        let subDesc = `Active Vehicle: ${selectedVehicle} • Speed Guidance & Cabin Safety`;
+        if (driverSubView === 'LOGS') {
+          subTitleText = 'Tamper-Evident Blackbox Ledger';
+          subDesc = `Cryptographic SHA-256 Tamper-Proof Audit Chain • ${selectedVehicle}`;
+        } else if (driverSubView === 'DIAG') {
+          subTitleText = 'Hardware IMU & Telemetry Diagnostics';
+          subDesc = '3-Axis Gyroscope, Accelerometer & Edge Vision Diagnostics';
+        }
         return {
-          title: 'Driver Cockpit',
-          subtitle: `Active Vehicle: ${selectedVehicle} • Speed Guidance & Cabin Safety`,
+          title: `Driver Cockpit • ${subTitleText}`,
+          subtitle: subDesc,
           badge: 'Commercial Driver',
           badgeColor: '#2e7d44',
           badgeBg: '#eaf3ec',
@@ -657,10 +666,20 @@ export default function App() {
             role: 'Commercial Driver',
           },
         };
-      case 'PASSENGER':
+      }
+      case 'PASSENGER': {
+        let subTitleText = 'Live Route Tracker';
+        let subDesc = `Route 55 • Jammu Central ↔ Katra Basecamp • Vehicle ${selectedVehicle}`;
+        if (passengerSubView === 'SEATS') {
+          subTitleText = 'Cabin Occupancy & Seating Comfort';
+          subDesc = 'Real-Time Cabin Seat Availability & Comfort Level';
+        } else if (passengerSubView === 'FEEDBACK') {
+          subTitleText = 'Trip Rating & Emergency SOS';
+          subDesc = 'Passenger Safety Review & Direct Authority Emergency Assistance';
+        }
         return {
-          title: 'Passenger Transit Hub',
-          subtitle: `Route 55 • Jammu Central ↔ Katra Basecamp`,
+          title: `Passenger Transit Hub • ${subTitleText}`,
+          subtitle: subDesc,
           badge: 'Public Passenger',
           badgeColor: '#2563eb',
           badgeBg: '#dbeafe',
@@ -676,10 +695,23 @@ export default function App() {
             role: 'Passenger',
           },
         };
-      case 'FLEET':
+      }
+      case 'FLEET': {
+        let subTitleText = 'Fleet Overview';
+        let subDesc = 'Live Fleet Oversight • Telemetry & Active Incidents';
+        if (fleetSubView === 'MAP') {
+          subTitleText = 'Live GIS Route Map';
+          subDesc = 'Interactive Leaflet Fleet Map • NH44 Route Tracking';
+        } else if (fleetSubView === 'VERIFY') {
+          subTitleText = 'Cryptographic Ledger Verifier';
+          subDesc = 'Tamper-Evident SHA-256 Chain Verification & Integrity Audit';
+        } else if (fleetSubView === 'REPORTS') {
+          subTitleText = 'Regulatory Compliance Reports';
+          subDesc = 'Statutory AIS-140 & DPDP Act 2023 Compliance Logs';
+        }
         return {
-          title: 'Fleet Operations Console',
-          subtitle: 'Fleet Oversight • Safety • Compliance & DPDP Audit',
+          title: `Fleet Operations Console • ${subTitleText}`,
+          subtitle: subDesc,
           badge: 'Transport Authority',
           badgeColor: '#c05634',
           badgeBg: '#fee2e2',
@@ -689,6 +721,7 @@ export default function App() {
             role: 'Fleet Manager',
           },
         };
+      }
       default:
         return {
           title: 'Role Access Gateway',
@@ -1212,19 +1245,21 @@ export default function App() {
           ==================================================================== */}
       <aside
         style={{
-          width: '240px',
+          width: sidebarOpen ? '250px' : '0px',
           backgroundColor: 'var(--cvs-sidebar-bg)',
           color: 'var(--cvs-sidebar-text)',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          padding: '20px 14px',
+          padding: sidebarOpen ? '20px 14px' : '0px',
           flexShrink: 0,
-          transition: 'transform 0.25s ease',
+          transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           zIndex: 50,
+          overflow: 'hidden',
+          boxShadow: sidebarOpen ? '4px 0 16px rgba(0, 0, 0, 0.15)' : 'none',
         }}
-        className={`fixed inset-y-0 left-0 md:static md:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 md:static ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         <div>
@@ -1296,7 +1331,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setDriverSubView('COCKPIT');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1321,7 +1356,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setDriverSubView('LOGS');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1346,7 +1381,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setDriverSubView('DIAG');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1376,7 +1411,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setPassengerSubView('TRACKER');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1401,7 +1436,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setPassengerSubView('SEATS');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1426,7 +1461,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setPassengerSubView('FEEDBACK');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1456,7 +1491,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setFleetSubView('FLEET');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1481,7 +1516,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setFleetSubView('MAP');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1506,7 +1541,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setFleetSubView('VERIFY');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1531,7 +1566,7 @@ export default function App() {
                 <button
                   onClick={() => {
                     setFleetSubView('REPORTS');
-                    setSidebarOpen(false);
+                    if (window.innerWidth < 768) setSidebarOpen(false);
                   }}
                   style={{
                     display: 'flex',
@@ -1624,11 +1659,10 @@ export default function App() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-            {/* Left: Mobile Hamburger & Page Title */}
+            {/* Left: Mobile & Desktop Hamburger Toggle & Page Title */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <button
-                onClick={() => setSidebarOpen(true)}
-                className="md:hidden"
+                onClick={() => setSidebarOpen((prev) => !prev)}
                 style={{
                   background: 'transparent',
                   border: '1px solid var(--cvs-border)',
@@ -1639,8 +1673,10 @@ export default function App() {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  transition: 'all 0.18s ease',
                 }}
-                aria-label="Open Navigation Menu"
+                title={sidebarOpen ? 'Collapse navigation sidebar' : 'Expand navigation sidebar'}
+                aria-label="Toggle Navigation Sidebar"
               >
                 <Menu size={20} />
               </button>
@@ -1871,6 +1907,7 @@ export default function App() {
                 selectedVehicle={selectedVehicle}
                 onVehicleChange={setSelectedVehicle}
                 passengerProfile={passengerUser}
+                subView={passengerSubView}
               />
             )}
 
