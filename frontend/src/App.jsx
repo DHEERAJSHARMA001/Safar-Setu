@@ -30,6 +30,15 @@ import {
   Radio,
   Filter,
   UserCheck,
+  Lock,
+  Unlock,
+  LogOut,
+  ArrowRight,
+  Gauge,
+  Bus,
+  Star,
+  Key,
+  AlertOctagon,
 } from 'lucide-react';
 
 import DriverMobileView from './views/DriverMobileView';
@@ -72,8 +81,28 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
-  // Navigation Modules: 'DRIVER' | 'PASSENGER' | 'ADMIN' | 'MAP' | 'REPORTS' | 'SETTINGS'
-  const [activeModule, setActiveModule] = useState('DRIVER');
+  // --------------------------------------------------------------------------
+  // ROLE-BASED ACCESS CONTROL (RBAC) STATE
+  // Roles: 'GATEWAY' | 'DRIVER' | 'PASSENGER' | 'FLEET'
+  // --------------------------------------------------------------------------
+  const [authRole, setAuthRole] = useState(() => {
+    const hash = window.location.hash.toLowerCase();
+    if (hash === '#/driver') return 'DRIVER';
+    if (hash === '#/passenger') return 'PASSENGER';
+    if (hash === '#/fleet' && sessionStorage.getItem('cvs_fleet_unlocked') === 'true') return 'FLEET';
+    const saved = localStorage.getItem('cvs_auth_role');
+    if (saved === 'DRIVER' || saved === 'PASSENGER') return saved;
+    if (saved === 'FLEET' && sessionStorage.getItem('cvs_fleet_unlocked') === 'true') return 'FLEET';
+    return 'GATEWAY';
+  });
+
+  // Role-Specific Sub-Navigation:
+  // For Driver: 'COCKPIT' | 'LOGS' | 'DIAG'
+  const [driverSubView, setDriverSubView] = useState('COCKPIT');
+  // For Passenger: 'TRACKER' | 'SEATS' | 'FEEDBACK'
+  const [passengerSubView, setPassengerSubView] = useState('TRACKER');
+  // For Fleet: 'FLEET' | 'MAP' | 'VERIFY' | 'REPORTS'
+  const [fleetSubView, setFleetSubView] = useState('FLEET');
 
   // Shared active vehicle
   const [selectedVehicle, setSelectedVehicle] = useState('JK02-1234');
@@ -133,6 +162,11 @@ export default function App() {
   const [backendStatus, setBackendStatus] = useState('CHECKING'); // 'CONNECTED' | 'OFFLINE'
   const [healthData, setHealthData] = useState(null);
 
+  // Fleet PIN Gate Modal State
+  const [showFleetPinModal, setShowFleetPinModal] = useState(false);
+  const [fleetPinInput, setFleetPinInput] = useState('');
+  const [fleetPinError, setFleetPinError] = useState(false);
+
   // Search input state
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -140,7 +174,7 @@ export default function App() {
   // Notifications State & Dropdown Management
   // --------------------------------------------------------------------------
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifFilter, setNotifFilter] = useState('ALL'); // 'ALL' | 'SAFETY' | 'FLEET' | 'PASSENGER'
+  const [notifFilter, setNotifFilter] = useState('ALL');
   const [notifications, setNotifications] = useState([
     {
       id: 'notif-1',
@@ -150,7 +184,7 @@ export default function App() {
       category: 'SAFETY',
       severity: 'ADVISORY',
       read: false,
-      targetModule: 'DRIVER',
+      targetRole: 'DRIVER',
     },
     {
       id: 'notif-2',
@@ -160,7 +194,7 @@ export default function App() {
       category: 'FLEET',
       severity: 'SUCCESS',
       read: false,
-      targetModule: 'ADMIN',
+      targetRole: 'FLEET',
     },
     {
       id: 'notif-3',
@@ -170,7 +204,7 @@ export default function App() {
       category: 'PASSENGER',
       severity: 'INFO',
       read: true,
-      targetModule: 'PASSENGER',
+      targetRole: 'PASSENGER',
     },
     {
       id: 'notif-4',
@@ -180,21 +214,19 @@ export default function App() {
       category: 'FLEET',
       severity: 'INFO',
       read: true,
-      targetModule: 'DRIVER',
+      targetRole: 'DRIVER',
     },
   ]);
 
   const notifDropdownRef = useRef(null);
-
-  // Unread counter
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   // --------------------------------------------------------------------------
   // Universal Registration Modal State (Driver, Fleet Vehicle, Passenger)
   // --------------------------------------------------------------------------
   const [showRegisterModal, setShowRegisterModal] = useState(false);
-  const [registerTab, setRegisterTab] = useState('DRIVER'); // 'DRIVER' | 'VEHICLE' | 'PASSENGER'
-  const [regStatus, setRegStatus] = useState('IDLE'); // 'IDLE' | 'SUBMITTING' | 'SUCCESS' | 'ERROR'
+  const [registerTab, setRegisterTab] = useState('DRIVER');
+  const [regStatus, setRegStatus] = useState('IDLE');
   const [regMsg, setRegMsg] = useState(null);
 
   // Form inputs for Driver
@@ -265,6 +297,34 @@ export default function App() {
     return () => clearInterval(interval);
   }, [fetchFleetAndDrivers]);
 
+  // Synchronize hash changes with role access
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.toLowerCase();
+      if (hash === '#/driver') {
+        setAuthRole('DRIVER');
+        localStorage.setItem('cvs_auth_role', 'DRIVER');
+      } else if (hash === '#/passenger') {
+        setAuthRole('PASSENGER');
+        localStorage.setItem('cvs_auth_role', 'PASSENGER');
+      } else if (hash === '#/fleet') {
+        const isUnlocked = sessionStorage.getItem('cvs_fleet_unlocked') === 'true';
+        if (isUnlocked) {
+          setAuthRole('FLEET');
+          localStorage.setItem('cvs_auth_role', 'FLEET');
+        } else {
+          setShowFleetPinModal(true);
+        }
+      } else if (hash === '#/portal' || hash === '') {
+        setAuthRole('GATEWAY');
+        localStorage.removeItem('cvs_auth_role');
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
   // Click outside to close notification dropdown
   useEffect(() => {
     function handleClickOutside(event) {
@@ -284,15 +344,69 @@ export default function App() {
       if (event.key === 'Escape') {
         setShowNotifications(false);
         setShowRegisterModal(false);
+        setShowFleetPinModal(false);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Close mobile sidebar on navigation
-  const handleNavClick = (mod) => {
-    setActiveModule(mod);
+  // --------------------------------------------------------------------------
+  // Role Authentication & Navigation Functions
+  // --------------------------------------------------------------------------
+  const enterRole = (role) => {
+    if (role === 'DRIVER') {
+      setAuthRole('DRIVER');
+      localStorage.setItem('cvs_auth_role', 'DRIVER');
+      window.location.hash = '#/driver';
+      setSidebarOpen(false);
+    } else if (role === 'PASSENGER') {
+      setAuthRole('PASSENGER');
+      localStorage.setItem('cvs_auth_role', 'PASSENGER');
+      window.location.hash = '#/passenger';
+      setSidebarOpen(false);
+    } else if (role === 'FLEET') {
+      const isUnlocked = sessionStorage.getItem('cvs_fleet_unlocked') === 'true';
+      if (isUnlocked) {
+        setAuthRole('FLEET');
+        localStorage.setItem('cvs_auth_role', 'FLEET');
+        window.location.hash = '#/fleet';
+        setSidebarOpen(false);
+      } else {
+        setShowFleetPinModal(true);
+      }
+    }
+  };
+
+  const handleUnlockFleetPin = (e) => {
+    if (e) e.preventDefault();
+    if (fleetPinInput.trim() === '1234' || fleetPinInput.trim().toUpperCase() === 'ADMIN') {
+      sessionStorage.setItem('cvs_fleet_unlocked', 'true');
+      setShowFleetPinModal(false);
+      setFleetPinError(false);
+      setFleetPinInput('');
+      setAuthRole('FLEET');
+      localStorage.setItem('cvs_auth_role', 'FLEET');
+      window.location.hash = '#/fleet';
+    } else {
+      setFleetPinError(true);
+    }
+  };
+
+  const handleDemoUnlockFleet = () => {
+    sessionStorage.setItem('cvs_fleet_unlocked', 'true');
+    setShowFleetPinModal(false);
+    setFleetPinError(false);
+    setFleetPinInput('');
+    setAuthRole('FLEET');
+    localStorage.setItem('cvs_auth_role', 'FLEET');
+    window.location.hash = '#/fleet';
+  };
+
+  const exitToGateway = () => {
+    setAuthRole('GATEWAY');
+    localStorage.removeItem('cvs_auth_role');
+    window.location.hash = '#/portal';
     setSidebarOpen(false);
   };
 
@@ -305,32 +419,13 @@ export default function App() {
     setShowRegisterModal(true);
   };
 
-  // Mark all notifications as read
   const handleMarkAllRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  };
-
-  // Clear all notifications
-  const handleClearNotifications = () => {
-    setNotifications([]);
-  };
-
-  // Handle clicking a notification
-  const handleNotificationClick = (notif) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n))
-    );
-    if (notif.targetModule) {
-      setActiveModule(notif.targetModule);
-      setShowNotifications(false);
-    }
   };
 
   // --------------------------------------------------------------------------
   // Registration Form Submissions
   // --------------------------------------------------------------------------
-
-  // 1. Register Commercial Driver
   const handleRegisterDriver = async (e) => {
     e.preventDefault();
     if (!regDriverName.trim() || !regDriverLicense.trim()) {
@@ -378,7 +473,6 @@ export default function App() {
       localStorage.setItem('cvs_driver_user', JSON.stringify(updatedDriver));
       setSelectedVehicle(assignedPlate);
 
-      // Add a dynamic notification
       const newNotif = {
         id: `notif-${Date.now()}`,
         title: `Driver Registered: ${updatedDriver.name}`,
@@ -387,7 +481,7 @@ export default function App() {
         category: 'FLEET',
         severity: 'SUCCESS',
         read: false,
-        targetModule: 'DRIVER',
+        targetRole: 'DRIVER',
       };
       setNotifications((prev) => [newNotif, ...prev]);
 
@@ -400,13 +494,12 @@ export default function App() {
 
       setTimeout(() => {
         setShowRegisterModal(false);
-        setActiveModule('DRIVER');
+        enterRole('DRIVER');
         setRegStatus('IDLE');
         setRegMsg(null);
       }, 1200);
     } catch (err) {
       console.error('Driver registration error:', err);
-      // Fallback local persistence
       const updatedDriver = {
         id: Date.now(),
         name: regDriverName.trim(),
@@ -419,30 +512,17 @@ export default function App() {
       localStorage.setItem('cvs_driver_user', JSON.stringify(updatedDriver));
       setSelectedVehicle(updatedDriver.vehicle);
 
-      const newNotif = {
-        id: `notif-${Date.now()}`,
-        title: `Driver Registered: ${updatedDriver.name}`,
-        desc: `License ${updatedDriver.license} provisioned locally for ${updatedDriver.vehicle}.`,
-        time: 'Just now',
-        category: 'FLEET',
-        severity: 'SUCCESS',
-        read: false,
-        targetModule: 'DRIVER',
-      };
-      setNotifications((prev) => [newNotif, ...prev]);
-
       setRegStatus('SUCCESS');
       setRegMsg({ type: 'success', text: `Driver ${updatedDriver.name} active in system!` });
       setTimeout(() => {
         setShowRegisterModal(false);
-        setActiveModule('DRIVER');
+        enterRole('DRIVER');
         setRegStatus('IDLE');
         setRegMsg(null);
       }, 1200);
     }
   };
 
-  // 2. Register Fleet Vehicle
   const handleRegisterVehicle = async (e) => {
     e.preventDefault();
     if (!regVehiclePlate.trim()) {
@@ -466,7 +546,6 @@ export default function App() {
       setAvailableVehicles((prev) => (prev.includes(cleanPlate) ? prev : [cleanPlate, ...prev]));
       setSelectedVehicle(cleanPlate);
 
-      // Add dynamic notification
       const newNotif = {
         id: `notif-${Date.now()}`,
         title: `Fleet Vehicle Added: ${cleanPlate}`,
@@ -475,7 +554,7 @@ export default function App() {
         category: 'FLEET',
         severity: 'SUCCESS',
         read: false,
-        targetModule: 'ADMIN',
+        targetRole: 'FLEET',
       };
       setNotifications((prev) => [newNotif, ...prev]);
 
@@ -488,7 +567,7 @@ export default function App() {
 
       setTimeout(() => {
         setShowRegisterModal(false);
-        setActiveModule('ADMIN');
+        enterRole('FLEET');
         setRegStatus('IDLE');
         setRegMsg(null);
       }, 1200);
@@ -497,30 +576,17 @@ export default function App() {
       setAvailableVehicles((prev) => (prev.includes(cleanPlate) ? prev : [cleanPlate, ...prev]));
       setSelectedVehicle(cleanPlate);
 
-      const newNotif = {
-        id: `notif-${Date.now()}`,
-        title: `Fleet Vehicle Added: ${cleanPlate}`,
-        desc: `Vehicle ${cleanPlate} provisioned into local fleet.`,
-        time: 'Just now',
-        category: 'FLEET',
-        severity: 'SUCCESS',
-        read: false,
-        targetModule: 'ADMIN',
-      };
-      setNotifications((prev) => [newNotif, ...prev]);
-
       setRegStatus('SUCCESS');
       setRegMsg({ type: 'success', text: `Vehicle ${cleanPlate} active!` });
       setTimeout(() => {
         setShowRegisterModal(false);
-        setActiveModule('ADMIN');
+        enterRole('FLEET');
         setRegStatus('IDLE');
         setRegMsg(null);
       }, 1200);
     }
   };
 
-  // 3. Register Passenger Profile
   const handleRegisterPassenger = async (e) => {
     e.preventDefault();
     if (!regPassengerName.trim()) {
@@ -541,7 +607,6 @@ export default function App() {
     localStorage.setItem('cvs_passenger_user', JSON.stringify(passengerData));
     setSelectedVehicle(passengerData.vehicle);
 
-    // Add dynamic notification
     const newNotif = {
       id: `notif-${Date.now()}`,
       title: `Passenger Profile Active: ${passengerData.name}`,
@@ -550,7 +615,7 @@ export default function App() {
       category: 'PASSENGER',
       severity: 'SUCCESS',
       read: false,
-      targetModule: 'PASSENGER',
+      targetRole: 'PASSENGER',
     };
     setNotifications((prev) => [newNotif, ...prev]);
 
@@ -562,29 +627,24 @@ export default function App() {
 
     setTimeout(() => {
       setShowRegisterModal(false);
-      setActiveModule('PASSENGER');
+      enterRole('PASSENGER');
       setRegStatus('IDLE');
       setRegMsg(null);
     }, 1200);
   };
 
-  // Nav Items Definition matching reference image
-  const navItems = [
-    { id: 'DRIVER', label: 'Driver Cockpit', icon: Calendar },
-    { id: 'PASSENGER', label: 'Passenger App', icon: Users },
-    { id: 'ADMIN', label: 'Fleet Console', icon: LayoutDashboard },
-    { id: 'MAP', label: 'Live Map', icon: MapPin },
-    { id: 'REPORTS', label: 'Reports', icon: FileText },
-    { id: 'SETTINGS', label: 'Settings', icon: Settings },
-  ];
-
-  // Header Title & Subtitle mapping with live registered users
+  // --------------------------------------------------------------------------
+  // Header Identity & Navigation definitions based on current role
+  // --------------------------------------------------------------------------
   const getHeaderInfo = () => {
-    switch (activeModule) {
+    switch (authRole) {
       case 'DRIVER':
         return {
           title: 'Driver Cockpit',
-          subtitle: 'Real-time safety, guidance and performance insights',
+          subtitle: `Active Vehicle: ${selectedVehicle} • Speed Guidance & Cabin Safety`,
+          badge: 'Commercial Driver',
+          badgeColor: '#2e7d44',
+          badgeBg: '#eaf3ec',
           user: {
             initials:
               driverUser.name
@@ -599,8 +659,11 @@ export default function App() {
         };
       case 'PASSENGER':
         return {
-          title: 'Passenger App',
-          subtitle: 'Track • Stay Informed • Travel Safer',
+          title: 'Passenger Transit Hub',
+          subtitle: `Route 55 • Jammu Central ↔ Katra Basecamp`,
+          badge: 'Public Passenger',
+          badgeColor: '#2563eb',
+          badgeBg: '#dbeafe',
           user: {
             initials:
               passengerUser.name
@@ -613,19 +676,27 @@ export default function App() {
             role: 'Passenger',
           },
         };
-      case 'ADMIN':
-      case 'MAP':
-      case 'REPORTS':
-      case 'SETTINGS':
-      default:
+      case 'FLEET':
         return {
-          title: 'Fleet Console',
-          subtitle: 'Fleet Oversight • Safety • Compliance',
+          title: 'Fleet Operations Console',
+          subtitle: 'Fleet Oversight • Safety • Compliance & DPDP Audit',
+          badge: 'Transport Authority',
+          badgeColor: '#c05634',
+          badgeBg: '#fee2e2',
           user: {
             initials: 'AD',
             name: 'Operations Center',
             role: 'Fleet Manager',
           },
+        };
+      default:
+        return {
+          title: 'Role Access Gateway',
+          subtitle: 'Select an authorized access portal to continue',
+          badge: 'Gateway',
+          badgeColor: '#7e9182',
+          badgeBg: '#f1f3f0',
+          user: { initials: 'CV', name: 'Select Role', role: 'Portal' },
         };
     }
   };
@@ -638,11 +709,490 @@ export default function App() {
     return n.category === notifFilter;
   });
 
+  // ==========================================================================
+  // VIEW 1: ROLE ACCESS GATEWAY (When no role is selected or upon logging out)
+  // ==========================================================================
+  if (authRole === 'GATEWAY') {
+    return (
+      <div style={{ minHeight: '100dvh', backgroundColor: 'var(--cvs-bg-primary)', display: 'flex', flexDirection: 'column' }}>
+        {/* Top Header of Gateway */}
+        <header
+          style={{
+            backgroundColor: '#ffffff',
+            borderBottom: '1px solid var(--cvs-border)',
+            padding: '16px 28px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            boxShadow: 'var(--cvs-shadow-sm)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #c05634, #8b3c22)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 2px 8px rgba(192, 86, 52, 0.35)',
+              }}
+            >
+              <Shield size={22} style={{ color: '#ffffff' }} />
+            </div>
+            <div>
+              <h1 style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--cvs-text-primary)', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+                Commercial Vehicle Safety Platform
+              </h1>
+              <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                Role-Based Access Control & Identity Gateway
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '6px 12px',
+                borderRadius: '100px',
+                backgroundColor: backendStatus === 'CONNECTED' ? '#eaf3ec' : '#fee2e2',
+                border: `1px solid ${backendStatus === 'CONNECTED' ? '#c7decb' : '#fecaca'}`,
+              }}
+            >
+              <span
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: backendStatus === 'CONNECTED' ? '#2e7d44' : '#c0392b',
+                }}
+              />
+              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: backendStatus === 'CONNECTED' ? '#2e7d44' : '#c0392b' }}>
+                {backendStatus === 'CONNECTED' ? 'System Online' : 'System Offline'}
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* Central Gateway Content */}
+        <main style={{ flex: 1, padding: '36px 20px', maxWidth: '1200px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div style={{ textAlign: 'center', marginBottom: '36px' }}>
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+                padding: '4px 12px',
+                borderRadius: '100px',
+                backgroundColor: '#e6ede3',
+                color: 'var(--cvs-text-primary)',
+                display: 'inline-block',
+                marginBottom: '10px',
+              }}
+            >
+              ✦ Strict Multi-Role Separation Architecture
+            </span>
+            <h2 style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--cvs-text-primary)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+              Choose Your Authorized Operating Portal
+            </h2>
+            <p style={{ fontSize: '0.88rem', color: 'var(--cvs-text-secondary)', maxWidth: '640px', margin: '10px auto 0' }}>
+              Each section operates as an isolated environment with strict access control. Drivers, passengers, and fleet operators can only access their designated module.
+            </p>
+          </div>
+
+          {/* 3 Dedicated Portal Cards */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+            {/* PORTAL 1: COMMERCIAL DRIVER */}
+            <div
+              className="cvs-card"
+              style={{
+                padding: '28px 24px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                borderTop: '4px solid #2e7d44',
+                transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '14px',
+                      backgroundColor: '#eaf3ec',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#2e7d44',
+                    }}
+                  >
+                    <Truck size={24} />
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      padding: '3px 10px',
+                      borderRadius: '100px',
+                      backgroundColor: '#eaf3ec',
+                      color: '#2e7d44',
+                    }}
+                  >
+                    Commercial Driver
+                  </span>
+                </div>
+
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--cvs-text-primary)', marginBottom: '8px' }}>
+                  Driver Cockpit
+                </h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
+                  Restricted to licensed commercial vehicle drivers. Displays real-time speed guidance, offline Menger curve warnings, cabin attentiveness tracking, and in-cabin SOS.
+                </p>
+
+                {/* Identity Preview Box */}
+                <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: 'var(--cvs-bg-elevated)', border: '1px solid var(--cvs-border)', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Assigned Driver:</span>
+                    <strong style={{ color: 'var(--cvs-text-primary)' }}>{driverUser.name}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>License:</span>
+                    <code style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{driverUser.license}</code>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Vehicle Plate:</span>
+                    <strong style={{ color: '#2e7d44' }}>{driverUser.vehicle}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <button
+                  onClick={() => enterRole('DRIVER')}
+                  className="btn btn-primary"
+                  style={{
+                    width: '100%',
+                    padding: '13px',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    backgroundColor: '#1c2e22',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <span>Enter Driver Cockpit</span>
+                  <ArrowRight size={16} />
+                </button>
+                <button
+                  onClick={() => handleOpenRegister('DRIVER')}
+                  style={{
+                    width: '100%',
+                    marginTop: '8px',
+                    background: 'transparent',
+                    border: 'none',
+                    fontSize: '0.72rem',
+                    color: 'var(--cvs-accent-terracotta)',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  + Register New Commercial Driver
+                </button>
+              </div>
+            </div>
+
+            {/* PORTAL 2: PUBLIC PASSENGER HUB */}
+            <div
+              className="cvs-card"
+              style={{
+                padding: '28px 24px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                borderTop: '4px solid #2563eb',
+                transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '14px',
+                      backgroundColor: '#dbeafe',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#2563eb',
+                    }}
+                  >
+                    <Users size={24} />
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      padding: '3px 10px',
+                      borderRadius: '100px',
+                      backgroundColor: '#dbeafe',
+                      color: '#2563eb',
+                    }}
+                  >
+                    Public Transit
+                  </span>
+                </div>
+
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--cvs-text-primary)', marginBottom: '8px' }}>
+                  Passenger Transit App
+                </h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
+                  Designed for commuters and bus passengers. Real-time NH-44 bus tracking, live cabin seat availability, driver safety ratings, and one-tap Passenger Distress SOS.
+                </p>
+
+                {/* Identity Preview Box */}
+                <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: 'var(--cvs-bg-elevated)', border: '1px solid var(--cvs-border)', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Passenger:</span>
+                    <strong style={{ color: 'var(--cvs-text-primary)' }}>{passengerUser.name}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', marginBottom: '4px' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Route:</span>
+                    <strong>Route 55 (Jammu ↔ Katra)</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Seat Booking:</span>
+                    <strong style={{ color: '#2563eb' }}>{passengerUser.seat}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <button
+                  onClick={() => enterRole('PASSENGER')}
+                  className="btn btn-primary"
+                  style={{
+                    width: '100%',
+                    padding: '13px',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    backgroundColor: '#2563eb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <span>Open Passenger App</span>
+                  <ArrowRight size={16} />
+                </button>
+                <button
+                  onClick={() => handleOpenRegister('PASSENGER')}
+                  style={{
+                    width: '100%',
+                    marginTop: '8px',
+                    background: 'transparent',
+                    border: 'none',
+                    fontSize: '0.72rem',
+                    color: '#2563eb',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  + Setup New Passenger Profile
+                </button>
+              </div>
+            </div>
+
+            {/* PORTAL 3: FLEET OPERATIONS & TRANSPORT AUTHORITY */}
+            <div
+              className="cvs-card"
+              style={{
+                padding: '28px 24px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                borderTop: '4px solid var(--cvs-accent-terracotta)',
+                transition: 'transform 0.2s ease, box-shadow 0.2s ease',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '14px',
+                      backgroundColor: '#fee2e2',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: 'var(--cvs-accent-terracotta)',
+                    }}
+                  >
+                    <LayoutDashboard size={24} />
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 800,
+                      padding: '3px 10px',
+                      borderRadius: '100px',
+                      backgroundColor: '#fee2e2',
+                      color: '#c0392b',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <Lock size={11} /> PIN Protected
+                  </span>
+                </div>
+
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--cvs-text-primary)', marginBottom: '8px' }}>
+                  Fleet Operations Console
+                </h3>
+                <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
+                  Restricted to Fleet Managers and Transport Authorities. Live Leaflet GIS fleet tracking, SHA-256 blackbox chain validator, driver scorecards, and audited DPDP evidence vault.
+                </p>
+
+                {/* Security Passcode Box */}
+                <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#fffaf8', border: '1px solid #fbdad0', marginBottom: '20px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>Security Passcode:</span>
+                    <button
+                      onClick={handleDemoUnlockFleet}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--cvs-accent-terracotta)',
+                        fontSize: '0.68rem',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Demo Quick-Unlock (1234)
+                    </button>
+                  </div>
+                  <input
+                    type="password"
+                    placeholder="Enter Authority PIN (1234)"
+                    value={fleetPinInput}
+                    onChange={(e) => {
+                      setFleetPinInput(e.target.value);
+                      setFleetPinError(false);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleUnlockFleetPin(e);
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: `1px solid ${fleetPinError ? '#c0392b' : 'var(--cvs-border)'}`,
+                      fontSize: '0.82rem',
+                      fontFamily: 'var(--font-mono)',
+                      outline: 'none',
+                    }}
+                  />
+                  {fleetPinError && (
+                    <p style={{ fontSize: '0.67rem', color: '#c0392b', fontWeight: 700, marginTop: '4px' }}>
+                      Incorrect PIN. Use demo PIN: 1234
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <button
+                  onClick={handleUnlockFleetPin}
+                  className="btn btn-primary"
+                  style={{
+                    width: '100%',
+                    padding: '13px',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    backgroundColor: 'var(--cvs-accent-terracotta)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                  }}
+                >
+                  <span>Authorize & Enter Console</span>
+                  <Lock size={15} />
+                </button>
+                <button
+                  onClick={() => handleOpenRegister('VEHICLE')}
+                  style={{
+                    width: '100%',
+                    marginTop: '8px',
+                    background: 'transparent',
+                    border: 'none',
+                    fontSize: '0.72rem',
+                    color: 'var(--cvs-accent-terracotta)',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textDecoration: 'underline',
+                  }}
+                >
+                  + Provision New Commercial Vehicle
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Compliance & Direct URL Footer Notice */}
+          <div
+            style={{
+              marginTop: '40px',
+              padding: '16px 20px',
+              borderRadius: '16px',
+              backgroundColor: '#ffffff',
+              border: '1px solid var(--cvs-border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Shield size={18} style={{ color: '#2e7d44' }} />
+              <p style={{ fontSize: '0.75rem', color: 'var(--cvs-text-secondary)' }}>
+                Compliant with India's <strong>Digital Personal Data Protection (DPDP) Act 2023</strong> and <strong>AIS-140 Commercial Vehicle Standards</strong>.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <code style={{ fontSize: '0.68rem', backgroundColor: 'var(--cvs-bg-elevated)', padding: '3px 8px', borderRadius: '6px' }}>#/driver</code>
+              <code style={{ fontSize: '0.68rem', backgroundColor: 'var(--cvs-bg-elevated)', padding: '3px 8px', borderRadius: '6px' }}>#/passenger</code>
+              <code style={{ fontSize: '0.68rem', backgroundColor: 'var(--cvs-bg-elevated)', padding: '3px 8px', borderRadius: '6px' }}>#/fleet</code>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // ==========================================================================
+  // VIEW 2: ROLE-ISOLATED APPLICATION WORKSPACE (DRIVER, PASSENGER, or FLEET)
+  // ==========================================================================
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', background: 'var(--cvs-bg-primary)', color: 'var(--cvs-text-primary)' }}>
-      {/* ====================================================================
-          LEFT SIDEBAR (Persistent on Desktop, Drawer on Mobile)
-          ==================================================================== */}
+      {/* Mobile Backdrop overlay */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
@@ -657,6 +1207,9 @@ export default function App() {
         />
       )}
 
+      {/* ====================================================================
+          ROLE-SCOPED LEFT SIDEBAR
+          ==================================================================== */}
       <aside
         style={{
           width: '240px',
@@ -674,8 +1227,8 @@ export default function App() {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Top: Logo & Platform Identity */}
         <div>
+          {/* Top: Role Identity Header */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', paddingLeft: '6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div
@@ -683,21 +1236,36 @@ export default function App() {
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #c05634, #8b3c22)',
+                  background:
+                    authRole === 'DRIVER'
+                      ? 'linear-gradient(135deg, #2e7d44, #1b4d29)'
+                      : authRole === 'PASSENGER'
+                      ? 'linear-gradient(135deg, #2563eb, #1d4ed8)'
+                      : 'linear-gradient(135deg, #c05634, #8b3c22)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  boxShadow: '0 2px 8px rgba(192, 86, 52, 0.35)',
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.25)',
                 }}
               >
-                <Shield size={20} style={{ color: '#ffffff' }} />
+                {authRole === 'DRIVER' ? (
+                  <Truck size={18} style={{ color: '#ffffff' }} />
+                ) : authRole === 'PASSENGER' ? (
+                  <Bus size={18} style={{ color: '#ffffff' }} />
+                ) : (
+                  <LayoutDashboard size={18} style={{ color: '#ffffff' }} />
+                )}
               </div>
               <div>
-                <h1 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
-                  CVS Fleet Safety
+                <h1 style={{ fontSize: '0.94rem', fontWeight: 800, color: '#ffffff', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+                  {authRole === 'DRIVER' ? 'Driver Cockpit' : authRole === 'PASSENGER' ? 'Passenger Transit' : 'Fleet Console'}
                 </h1>
                 <p style={{ fontSize: '0.62rem', color: 'var(--cvs-sidebar-text-muted)', marginTop: '2px' }}>
-                  Commercial Transport AI
+                  {authRole === 'DRIVER'
+                    ? `Bus: ${selectedVehicle}`
+                    : authRole === 'PASSENGER'
+                    ? 'Route 55 • Jammu ↔ Katra'
+                    : 'Transport Authority'}
                 </p>
               </div>
             </div>
@@ -718,16 +1286,18 @@ export default function App() {
             </button>
           </div>
 
-          {/* Navigation Links */}
+          {/* ================================================================
+              ROLE-SCOPED NAVIGATION LINKS (STRICT ISOLATION)
+              ================================================================ */}
           <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isPill = activeModule === item.id;
-
-              return (
+            {/* 1. DRIVER-ONLY NAVIGATION */}
+            {authRole === 'DRIVER' && (
+              <>
                 <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item.id)}
+                  onClick={() => {
+                    setDriverSubView('COCKPIT');
+                    setSidebarOpen(false);
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -736,92 +1306,304 @@ export default function App() {
                     padding: '10px 14px',
                     borderRadius: '12px',
                     fontSize: '0.84rem',
-                    fontWeight: isPill ? 700 : 500,
+                    fontWeight: driverSubView === 'COCKPIT' ? 700 : 500,
                     border: 'none',
                     cursor: 'pointer',
                     textAlign: 'left',
-                    transition: 'all 0.18s ease',
-                    backgroundColor: isPill ? 'var(--cvs-sidebar-active)' : 'transparent',
-                    color: isPill ? '#ffffff' : 'var(--cvs-sidebar-text)',
-                    boxShadow: isPill ? '0 2px 8px rgba(192, 86, 52, 0.35)' : 'none',
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isPill) e.currentTarget.style.backgroundColor = 'var(--cvs-sidebar-elevated)';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!isPill) e.currentTarget.style.backgroundColor = 'transparent';
+                    backgroundColor: driverSubView === 'COCKPIT' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: driverSubView === 'COCKPIT' ? '#ffffff' : 'var(--cvs-sidebar-text)',
                   }}
                 >
-                  <Icon size={18} style={{ color: isPill ? '#ffffff' : '#9bb09e' }} />
-                  <span>{item.label}</span>
+                  <Gauge size={18} style={{ color: driverSubView === 'COCKPIT' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Speed HUD & Curves</span>
                 </button>
-              );
-            })}
-          </nav>
 
-          {/* Quick Register Action Button in Sidebar */}
-          <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #233b2a' }}>
-            <button
-              onClick={() => handleOpenRegister('DRIVER')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '10px',
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: '12px',
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                border: '1px dashed #3f5e46',
-                cursor: 'pointer',
-                textAlign: 'left',
-                backgroundColor: 'rgba(192, 86, 52, 0.12)',
-                color: '#e8a590',
-                transition: 'all 0.18s ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(192, 86, 52, 0.22)';
-                e.currentTarget.style.color = '#ffffff';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(192, 86, 52, 0.12)';
-                e.currentTarget.style.color = '#e8a590';
-              }}
-            >
-              <UserPlus size={16} />
-              <span>+ Register / Add User</span>
-            </button>
-          </div>
+                <button
+                  onClick={() => {
+                    setDriverSubView('LOGS');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: driverSubView === 'LOGS' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: driverSubView === 'LOGS' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: driverSubView === 'LOGS' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <Shield size={18} style={{ color: driverSubView === 'LOGS' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Blackbox Ledger</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setDriverSubView('DIAG');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: driverSubView === 'DIAG' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: driverSubView === 'DIAG' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: driverSubView === 'DIAG' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <Activity size={18} style={{ color: driverSubView === 'DIAG' ? '#ffffff' : '#9bb09e' }} />
+                  <span>IMU Diagnostics</span>
+                </button>
+              </>
+            )}
+
+            {/* 2. PASSENGER-ONLY NAVIGATION */}
+            {authRole === 'PASSENGER' && (
+              <>
+                <button
+                  onClick={() => {
+                    setPassengerSubView('TRACKER');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: passengerSubView === 'TRACKER' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: passengerSubView === 'TRACKER' ? '#2563eb' : 'transparent',
+                    color: passengerSubView === 'TRACKER' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <Bus size={18} style={{ color: passengerSubView === 'TRACKER' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Live Route Tracker</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setPassengerSubView('SEATS');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: passengerSubView === 'SEATS' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: passengerSubView === 'SEATS' ? '#2563eb' : 'transparent',
+                    color: passengerSubView === 'SEATS' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <Users size={18} style={{ color: passengerSubView === 'SEATS' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Cabin Occupancy</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setPassengerSubView('FEEDBACK');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: passengerSubView === 'FEEDBACK' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: passengerSubView === 'FEEDBACK' ? '#2563eb' : 'transparent',
+                    color: passengerSubView === 'FEEDBACK' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <Star size={18} style={{ color: passengerSubView === 'FEEDBACK' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Trip Rating & SOS</span>
+                </button>
+              </>
+            )}
+
+            {/* 3. FLEET-ONLY NAVIGATION */}
+            {authRole === 'FLEET' && (
+              <>
+                <button
+                  onClick={() => {
+                    setFleetSubView('FLEET');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: fleetSubView === 'FLEET' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: fleetSubView === 'FLEET' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: fleetSubView === 'FLEET' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <LayoutDashboard size={18} style={{ color: fleetSubView === 'FLEET' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Fleet Overview</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setFleetSubView('MAP');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: fleetSubView === 'MAP' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: fleetSubView === 'MAP' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: fleetSubView === 'MAP' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <MapPin size={18} style={{ color: fleetSubView === 'MAP' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Live GIS Route Map</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setFleetSubView('VERIFY');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: fleetSubView === 'VERIFY' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: fleetSubView === 'VERIFY' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: fleetSubView === 'VERIFY' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <Key size={18} style={{ color: fleetSubView === 'VERIFY' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Ledger Verifier</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setFleetSubView('REPORTS');
+                    setSidebarOpen(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    padding: '10px 14px',
+                    borderRadius: '12px',
+                    fontSize: '0.84rem',
+                    fontWeight: fleetSubView === 'REPORTS' ? 700 : 500,
+                    border: 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    backgroundColor: fleetSubView === 'REPORTS' ? 'var(--cvs-sidebar-active)' : 'transparent',
+                    color: fleetSubView === 'REPORTS' ? '#ffffff' : 'var(--cvs-sidebar-text)',
+                  }}
+                >
+                  <FileText size={18} style={{ color: fleetSubView === 'REPORTS' ? '#ffffff' : '#9bb09e' }} />
+                  <span>Compliance Reports</span>
+                </button>
+              </>
+            )}
+          </nav>
         </div>
 
-        {/* Bottom: System Status Card */}
-        <div
-          style={{
-            backgroundColor: '#142419',
-            borderRadius: '14px',
-            padding: '12px 14px',
-            border: '1px solid #233b2a',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                backgroundColor: backendStatus === 'CONNECTED' ? '#4ade80' : '#f87171',
-                boxShadow: backendStatus === 'CONNECTED' ? '0 0 6px #4ade80' : 'none',
-              }}
-            />
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffffff' }}>
-              {backendStatus === 'CONNECTED' ? 'System Online' : 'System Offline'}
-            </span>
-          </div>
-          <p style={{ fontSize: '0.67rem', color: 'var(--cvs-sidebar-text-muted)' }}>
-            {backendStatus === 'CONNECTED'
-              ? `Connected • ${availableVehicles.length} vehicles active`
-              : 'Reconnecting cloud gateway…'}
-          </p>
+        {/* Bottom Actions: Sign Out / Exit Role */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {/* Quick Register / Provision Button */}
+          <button
+            onClick={() => handleOpenRegister(authRole === 'PASSENGER' ? 'PASSENGER' : authRole === 'DRIVER' ? 'DRIVER' : 'VEHICLE')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '9px 12px',
+              borderRadius: '10px',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              border: '1px dashed #3a5641',
+              cursor: 'pointer',
+              backgroundColor: 'rgba(255, 255, 255, 0.04)',
+              color: 'var(--cvs-sidebar-text-muted)',
+              transition: 'all 0.18s ease',
+            }}
+          >
+            <UserPlus size={14} />
+            <span>+ Provision Asset</span>
+          </button>
+
+          {/* Exit / Switch Role Button */}
+          <button
+            onClick={exitToGateway}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: '12px',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              border: '1px solid #3a5641',
+              cursor: 'pointer',
+              backgroundColor: '#142419',
+              color: '#f87171',
+              transition: 'all 0.18s ease',
+            }}
+          >
+            <LogOut size={15} />
+            <span>{authRole === 'DRIVER' ? 'End Shift / Switch' : authRole === 'FLEET' ? 'Lock Console' : 'Exit Passenger App'}</span>
+          </button>
         </div>
       </aside>
 
@@ -864,51 +1646,32 @@ export default function App() {
               </button>
 
               <div>
-                <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--cvs-text-primary)', lineHeight: 1.2 }}>
-                  {headerInfo.title}
-                </h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--cvs-text-primary)', lineHeight: 1.2 }}>
+                    {headerInfo.title}
+                  </h2>
+                  <span
+                    style={{
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '100px',
+                      backgroundColor: headerInfo.badgeBg,
+                      color: headerInfo.badgeColor,
+                    }}
+                  >
+                    ● {headerInfo.badge}
+                  </span>
+                </div>
                 <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
                   {headerInfo.subtitle}
                 </p>
               </div>
             </div>
 
-            {/* Right: Search, Notifications & User Avatar */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              {/* Search input pill */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  backgroundColor: 'var(--cvs-bg-elevated)',
-                  border: '1px solid var(--cvs-border)',
-                  borderRadius: '100px',
-                  padding: '6px 14px',
-                  minWidth: '220px',
-                }}
-                className="hidden sm:flex"
-              >
-                <Search size={14} style={{ color: 'var(--cvs-text-muted)' }} />
-                <input
-                  type="text"
-                  placeholder="Search driver, vehicle, more..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    outline: 'none',
-                    fontSize: '0.78rem',
-                    color: 'var(--cvs-text-primary)',
-                    width: '100%',
-                  }}
-                />
-              </div>
-
-              {/* ==============================================================
-                  NOTIFICATION BELL WITH DROPDOWN PANEL
-                  ============================================================== */}
+            {/* Right: Notifications, Role Avatar, & Exit Shift Button */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              {/* Notification Bell */}
               <div style={{ position: 'relative' }} ref={notifDropdownRef}>
                 <button
                   onClick={() => setShowNotifications((prev) => !prev)}
@@ -948,7 +1711,6 @@ export default function App() {
                         alignItems: 'center',
                         justifyContent: 'center',
                         border: '2px solid #ffffff',
-                        boxShadow: '0 1px 4px rgba(192, 86, 52, 0.4)',
                       }}
                     >
                       {unreadCount}
@@ -968,14 +1730,13 @@ export default function App() {
                       backgroundColor: '#ffffff',
                       borderRadius: '18px',
                       border: '1px solid var(--cvs-border)',
-                      boxShadow: '0 18px 48px rgba(28, 46, 34, 0.18), 0 4px 12px rgba(0,0,0,0.06)',
+                      boxShadow: '0 18px 48px rgba(28, 46, 34, 0.18)',
                       overflow: 'hidden',
                       zIndex: 9999,
                       display: 'flex',
                       flexDirection: 'column',
                     }}
                   >
-                    {/* Panel Header */}
                     <div
                       style={{
                         padding: '14px 18px',
@@ -988,382 +1749,124 @@ export default function App() {
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Bell size={16} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                        <h3 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                          Notifications
-                        </h3>
-                        <span
-                          style={{
-                            fontSize: '0.65rem',
-                            fontWeight: 700,
-                            padding: '2px 8px',
-                            borderRadius: '100px',
-                            backgroundColor: unreadCount > 0 ? '#fee2e2' : '#eaf3ec',
-                            color: unreadCount > 0 ? '#c0392b' : '#2e7d44',
-                          }}
-                        >
-                          {unreadCount > 0 ? `${unreadCount} New` : 'All Caught Up'}
+                        <h3 style={{ fontSize: '0.9rem', fontWeight: 800 }}>Notifications</h3>
+                        <span style={{ fontSize: '0.65rem', fontWeight: 700, padding: '2px 8px', borderRadius: '100px', backgroundColor: unreadCount > 0 ? '#fee2e2' : '#eaf3ec', color: unreadCount > 0 ? '#c0392b' : '#2e7d44' }}>
+                          {unreadCount > 0 ? `${unreadCount} New` : 'All Read'}
                         </span>
                       </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {unreadCount > 0 && (
-                          <button
-                            onClick={handleMarkAllRead}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: 'var(--cvs-accent-terracotta)',
-                              fontSize: '0.72rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                            }}
-                            title="Mark all as read"
-                          >
-                            <CheckCheck size={14} />
-                            <span>Mark read</span>
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setShowNotifications(false)}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--cvs-text-muted)',
-                            cursor: 'pointer',
-                            padding: '2px',
-                          }}
-                        >
-                          <X size={16} />
-                        </button>
-                      </div>
+                      <button
+                        onClick={handleMarkAllRead}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--cvs-accent-terracotta)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Mark read
+                      </button>
                     </div>
 
-                    {/* Category Filter Pills */}
-                    <div
-                      style={{
-                        padding: '8px 14px',
-                        borderBottom: '1px solid var(--cvs-border-subtle)',
-                        display: 'flex',
-                        gap: '6px',
-                        backgroundColor: '#ffffff',
-                        overflowX: 'auto',
-                      }}
-                    >
-                      {[
-                        { id: 'ALL', label: `All (${notifications.length})` },
-                        { id: 'SAFETY', label: 'Safety' },
-                        { id: 'FLEET', label: 'Fleet' },
-                        { id: 'PASSENGER', label: 'Passenger' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          onClick={() => setNotifFilter(tab.id)}
+                    <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
+                      {filteredNotifications.map((notif) => (
+                        <div
+                          key={notif.id}
                           style={{
-                            padding: '4px 10px',
-                            borderRadius: '100px',
-                            fontSize: '0.7rem',
-                            fontWeight: notifFilter === tab.id ? 700 : 500,
-                            backgroundColor: notifFilter === tab.id ? 'var(--cvs-sidebar-bg)' : 'var(--cvs-bg-elevated)',
-                            color: notifFilter === tab.id ? '#ffffff' : 'var(--cvs-text-secondary)',
-                            border: '1px solid',
-                            borderColor: notifFilter === tab.id ? 'var(--cvs-sidebar-bg)' : 'var(--cvs-border)',
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            transition: 'all 0.15s ease',
+                            padding: '12px 16px',
+                            borderBottom: '1px solid var(--cvs-border-subtle)',
+                            backgroundColor: !notif.read ? '#fffaf8' : '#ffffff',
+                            display: 'flex',
+                            gap: '10px',
                           }}
                         >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Notifications List */}
-                    <div style={{ maxHeight: '280px', overflowY: 'auto' }}>
-                      {filteredNotifications.length === 0 ? (
-                        <div style={{ padding: '32px 20px', textAlign: 'center', color: 'var(--cvs-text-muted)' }}>
-                          <Bell size={24} style={{ margin: '0 auto 8px', opacity: 0.4 }} />
-                          <p style={{ fontSize: '0.8rem', fontWeight: 600 }}>No notifications in this category</p>
+                          <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: !notif.read ? 'var(--cvs-accent-terracotta)' : 'transparent', marginTop: '5px' }} />
+                          <div style={{ flex: 1 }}>
+                            <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>{notif.title}</p>
+                            <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>{notif.desc}</p>
+                            <span style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>{notif.time}</span>
+                          </div>
                         </div>
-                      ) : (
-                        filteredNotifications.map((notif) => {
-                          const isUnread = !notif.read;
-                          return (
-                            <div
-                              key={notif.id}
-                              onClick={() => handleNotificationClick(notif)}
-                              style={{
-                                padding: '12px 16px',
-                                borderBottom: '1px solid var(--cvs-border-subtle)',
-                                backgroundColor: isUnread ? '#fffaf8' : '#ffffff',
-                                cursor: 'pointer',
-                                transition: 'background-color 0.15s ease',
-                                display: 'flex',
-                                gap: '12px',
-                                alignItems: 'flex-start',
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.backgroundColor = isUnread ? '#fdf2ec' : '#f8faf6';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.backgroundColor = isUnread ? '#fffaf8' : '#ffffff';
-                              }}
-                            >
-                              {/* Category Icon */}
-                              <div
-                                style={{
-                                  width: '32px',
-                                  height: '32px',
-                                  borderRadius: '10px',
-                                  backgroundColor:
-                                    notif.category === 'SAFETY'
-                                      ? '#fef3c7'
-                                      : notif.category === 'PASSENGER'
-                                      ? '#dbeafe'
-                                      : '#eaf3ec',
-                                  color:
-                                    notif.category === 'SAFETY'
-                                      ? '#d97706'
-                                      : notif.category === 'PASSENGER'
-                                      ? '#2563eb'
-                                      : '#2e7d44',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                {notif.category === 'SAFETY' ? (
-                                  <AlertTriangle size={16} />
-                                ) : notif.category === 'PASSENGER' ? (
-                                  <Users size={16} />
-                                ) : (
-                                  <Truck size={16} />
-                                )}
-                              </div>
-
-                              {/* Notification Body */}
-                              <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                                  <p style={{ fontSize: '0.78rem', fontWeight: isUnread ? 800 : 700, color: 'var(--cvs-text-primary)' }}>
-                                    {notif.title}
-                                  </p>
-                                  {isUnread && (
-                                    <span
-                                      style={{
-                                        width: '7px',
-                                        height: '7px',
-                                        borderRadius: '50%',
-                                        backgroundColor: 'var(--cvs-accent-terracotta)',
-                                        flexShrink: 0,
-                                      }}
-                                    />
-                                  )}
-                                </div>
-                                <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-secondary)', marginTop: '2px', lineHeight: 1.35 }}>
-                                  {notif.desc}
-                                </p>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px' }}>
-                                  <span style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
-                                    {notif.time}
-                                  </span>
-                                  {notif.targetModule && (
-                                    <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--cvs-accent-terracotta)', display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
-                                      View <ExternalLink size={10} />
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-
-                    {/* ==========================================================
-                        QUICK REGISTRATION ACTION BAR (Inside Notifications Panel!)
-                        ========================================================== */}
-                    <div
-                      style={{
-                        padding: '14px 16px',
-                        backgroundColor: '#f5f7f3',
-                        borderTop: '1px solid var(--cvs-border)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--cvs-text-primary)', textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                          ⚡ Quick Register & Provision
-                        </span>
-                        <span style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-                          Multi-role Setup
-                        </span>
-                      </div>
-
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-                        <button
-                          onClick={() => handleOpenRegister('DRIVER')}
-                          style={{
-                            padding: '7px 4px',
-                            borderRadius: '10px',
-                            backgroundColor: '#ffffff',
-                            border: '1px solid var(--cvs-border)',
-                            color: 'var(--cvs-text-primary)',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            transition: 'all 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--cvs-accent-terracotta)';
-                            e.currentTarget.style.color = 'var(--cvs-accent-terracotta)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--cvs-border)';
-                            e.currentTarget.style.color = 'var(--cvs-text-primary)';
-                          }}
-                        >
-                          <Truck size={12} />
-                          <span>+ Driver</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleOpenRegister('VEHICLE')}
-                          style={{
-                            padding: '7px 4px',
-                            borderRadius: '10px',
-                            backgroundColor: '#ffffff',
-                            border: '1px solid var(--cvs-border)',
-                            color: 'var(--cvs-text-primary)',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            transition: 'all 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--cvs-accent-terracotta)';
-                            e.currentTarget.style.color = 'var(--cvs-accent-terracotta)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--cvs-border)';
-                            e.currentTarget.style.color = 'var(--cvs-text-primary)';
-                          }}
-                        >
-                          <Car size={12} />
-                          <span>+ Vehicle</span>
-                        </button>
-
-                        <button
-                          onClick={() => handleOpenRegister('PASSENGER')}
-                          style={{
-                            padding: '7px 4px',
-                            borderRadius: '10px',
-                            backgroundColor: '#ffffff',
-                            border: '1px solid var(--cvs-border)',
-                            color: 'var(--cvs-text-primary)',
-                            fontSize: '0.72rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            transition: 'all 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--cvs-accent-terracotta)';
-                            e.currentTarget.style.color = 'var(--cvs-accent-terracotta)';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--cvs-border)';
-                            e.currentTarget.style.color = 'var(--cvs-text-primary)';
-                          }}
-                        >
-                          <Users size={12} />
-                          <span>+ Passenger</span>
-                        </button>
-                      </div>
+                      ))}
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* ==============================================================
-                  USER PROFILE PILL (Click opens Universal Registration Modal)
-                  ============================================================== */}
+              {/* User Profile Pill */}
               <div
-                onClick={() => handleOpenRegister(activeModule === 'PASSENGER' ? 'PASSENGER' : activeModule === 'DRIVER' ? 'DRIVER' : 'VEHICLE')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '10px',
+                  gap: '8px',
                   padding: '4px 10px 4px 6px',
                   borderRadius: '100px',
                   backgroundColor: 'var(--cvs-bg-elevated)',
                   border: '1px solid var(--cvs-border)',
-                  cursor: 'pointer',
-                  transition: 'border-color 0.15s ease',
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--cvs-accent-terracotta)')}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--cvs-border)')}
-                title="Click to Switch Profile or Register New"
               >
                 <div
                   style={{
                     width: '30px',
                     height: '30px',
                     borderRadius: '50%',
-                    backgroundColor: '#a35032',
+                    backgroundColor:
+                      authRole === 'DRIVER'
+                        ? '#2e7d44'
+                        : authRole === 'PASSENGER'
+                        ? '#2563eb'
+                        : '#c05634',
                     color: '#ffffff',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontSize: '0.75rem',
-                    fontWeight: 700,
+                    fontWeight: 800,
                   }}
                 >
                   {headerInfo.user.initials}
                 </div>
                 <div className="hidden sm:block" style={{ textAlign: 'left', lineHeight: 1.15 }}>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
-                    {headerInfo.user.name}
-                  </div>
-                  <div style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>
-                    {headerInfo.user.role}
-                  </div>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700 }}>{headerInfo.user.name}</div>
+                  <div style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>{headerInfo.user.role}</div>
                 </div>
-                <ChevronDown size={14} style={{ color: 'var(--cvs-text-muted)' }} />
               </div>
+
+              {/* Exit Role / Switch Button in Header */}
+              <button
+                onClick={exitToGateway}
+                className="btn btn-ghost"
+                style={{
+                  padding: '6px 12px',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  color: '#c0392b',
+                  borderColor: '#fca5a5',
+                  backgroundColor: '#fff5f5',
+                }}
+                title="Exit this role and return to Role Access Gateway"
+              >
+                <LogOut size={13} />
+                <span className="hidden sm:inline">Exit Role</span>
+              </button>
             </div>
           </div>
         </header>
 
         {/* ====================================================================
-            Active View Body
+            ACTIVE ROLE BODY (STRICT ISOLATION)
             ==================================================================== */}
         <main style={{ flex: 1, padding: '20px 24px', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
-          <ErrorBoundary key={activeModule}>
-            {activeModule === 'DRIVER' && (
+          <ErrorBoundary key={authRole}>
+            {/* ROLE 1: COMMERCIAL DRIVER */}
+            {authRole === 'DRIVER' && (
               <DriverMobileView
                 selectedVehicle={selectedVehicle}
                 onVehicleChange={setSelectedVehicle}
                 activeDriver={driverUser}
+                driverSubView={driverSubView}
               />
             )}
 
-            {activeModule === 'PASSENGER' && (
+            {/* ROLE 2: PUBLIC PASSENGER */}
+            {authRole === 'PASSENGER' && (
               <PassengerMobileView
                 selectedVehicle={selectedVehicle}
                 onVehicleChange={setSelectedVehicle}
@@ -1371,10 +1874,11 @@ export default function App() {
               />
             )}
 
-            {(activeModule === 'ADMIN' || activeModule === 'MAP' || activeModule === 'REPORTS' || activeModule === 'SETTINGS') && (
+            {/* ROLE 3: FLEET OPERATOR & TRANSPORT AUTHORITY */}
+            {authRole === 'FLEET' && (
               <AdminDashboardView
                 selectedVehicle={selectedVehicle}
-                initialTab={activeModule === 'MAP' ? 'MAP' : activeModule === 'REPORTS' ? 'REPORTS' : activeModule === 'SETTINGS' ? 'VERIFY' : 'FLEET'}
+                initialTab={fleetSubView}
               />
             )}
           </ErrorBoundary>
@@ -1382,7 +1886,116 @@ export default function App() {
       </div>
 
       {/* ====================================================================
-          UNIVERSAL MULTI-ROLE REGISTRATION MODAL (Driver, Fleet, Passenger)
+          PIN AUTHENTICATION MODAL FOR FLEET CONSOLE
+          ==================================================================== */}
+      {showFleetPinModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 26, 19, 0.65)',
+            backdropFilter: 'blur(5px)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowFleetPinModal(false);
+          }}
+        >
+          <div
+            className="cvs-card"
+            style={{
+              maxWidth: '400px',
+              width: '100%',
+              padding: '28px',
+              borderRadius: '20px',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '52px',
+                height: '52px',
+                borderRadius: '50%',
+                backgroundColor: '#fee2e2',
+                color: 'var(--cvs-accent-terracotta)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                margin: '0 auto 16px',
+              }}
+            >
+              <Lock size={26} />
+            </div>
+
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 900, marginBottom: '6px' }}>
+              Fleet Authority Authentication
+            </h3>
+            <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', marginBottom: '20px' }}>
+              Access to Fleet Oversight & DPDP Evidence Vault requires authorization.
+            </p>
+
+            <form onSubmit={handleUnlockFleetPin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <input
+                type="password"
+                placeholder="Enter PIN (Demo: 1234)"
+                autoFocus
+                value={fleetPinInput}
+                onChange={(e) => {
+                  setFleetPinInput(e.target.value);
+                  setFleetPinError(false);
+                }}
+                style={{
+                  width: '100%',
+                  padding: '10px 14px',
+                  borderRadius: '10px',
+                  border: `1px solid ${fleetPinError ? '#c0392b' : 'var(--cvs-border)'}`,
+                  fontSize: '0.9rem',
+                  fontFamily: 'var(--font-mono)',
+                  textAlign: 'center',
+                  outline: 'none',
+                }}
+              />
+
+              {fleetPinError && (
+                <p style={{ fontSize: '0.7rem', color: '#c0392b', fontWeight: 700 }}>
+                  Invalid passcode. Use demo PIN: 1234
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                style={{ padding: '12px', fontSize: '0.86rem', fontWeight: 800, width: '100%' }}
+              >
+                Authenticate & Unlock
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDemoUnlockFleet}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  fontSize: '0.74rem',
+                  color: 'var(--cvs-accent-terracotta)',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                One-Click Demo Fast-Unlock (Bypass)
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          UNIVERSAL REGISTRATION MODAL
           ==================================================================== */}
       {showRegisterModal && (
         <div
@@ -1413,7 +2026,6 @@ export default function App() {
               border: '1px solid var(--cvs-border)',
               display: 'flex',
               flexDirection: 'column',
-              animation: 'fadeIn 0.15s ease',
             }}
           >
             {/* Modal Header */}
@@ -1442,11 +2054,9 @@ export default function App() {
                   <UserPlus size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                    Universal Registration Hub
-                  </h3>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800 }}>Provisioning Hub</h3>
                   <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                    Provision Commercial Driver, Fleet Bus, or Passenger Profile
+                    Register Commercial Driver, Fleet Bus, or Passenger Profile
                   </p>
                 </div>
               </div>
@@ -1459,14 +2069,13 @@ export default function App() {
                   color: 'var(--cvs-text-muted)',
                   cursor: 'pointer',
                   padding: '6px',
-                  borderRadius: '8px',
                 }}
               >
                 <X size={20} />
               </button>
             </div>
 
-            {/* 3 Role Selection Tabs */}
+            {/* Role Tabs */}
             <div
               style={{
                 display: 'flex',
@@ -1502,7 +2111,6 @@ export default function App() {
                       fontSize: '0.82rem',
                       fontWeight: isActive ? 800 : 600,
                       cursor: 'pointer',
-                      transition: 'all 0.15s ease',
                     }}
                   >
                     <Icon size={16} />
@@ -1512,9 +2120,8 @@ export default function App() {
               })}
             </div>
 
-            {/* Modal Body / Forms */}
+            {/* Modal Body */}
             <div style={{ padding: '20px 24px' }}>
-              {/* Status Banner / Notification Feedback */}
               {regMsg && (
                 <div
                   style={{
@@ -1529,9 +2136,9 @@ export default function App() {
                   }}
                 >
                   {regMsg.type === 'success' ? (
-                    <CheckCircle2 size={18} style={{ color: '#2e7d44', flexShrink: 0 }} />
+                    <CheckCircle2 size={18} style={{ color: '#2e7d44' }} />
                   ) : (
-                    <AlertTriangle size={18} style={{ color: '#c0392b', flexShrink: 0 }} />
+                    <AlertTriangle size={18} style={{ color: '#c0392b' }} />
                   )}
                   <p style={{ fontSize: '0.78rem', fontWeight: 600, color: regMsg.type === 'success' ? '#2e7d44' : '#c0392b' }}>
                     {regMsg.text}
@@ -1539,9 +2146,7 @@ export default function App() {
                 </div>
               )}
 
-              {/* --------------------------------------------------------
-                  TAB 1: DRIVER REGISTRATION
-                  -------------------------------------------------------- */}
+              {/* Driver Form */}
               {registerTab === 'DRIVER' && (
                 <form onSubmit={handleRegisterDriver} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div>
@@ -1608,41 +2213,18 @@ export default function App() {
                     </select>
                   </div>
 
-                  <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#f5f7f3', border: '1px solid var(--cvs-border)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: '0.74rem', fontWeight: 700 }}>Initial Rolling Safety Score</span>
-                      <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#2e7d44' }}>100.0 / 100</span>
-                    </div>
-                    <p style={{ fontSize: '0.67rem', color: 'var(--cvs-text-muted)', marginTop: '2px' }}>
-                      New commercial drivers commence at full 100% compliance credit.
-                    </p>
-                  </div>
-
                   <button
                     type="submit"
                     disabled={regStatus === 'SUBMITTING'}
                     className="btn btn-primary"
-                    style={{
-                      padding: '12px 20px',
-                      fontSize: '0.84rem',
-                      fontWeight: 700,
-                      marginTop: '8px',
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                    }}
+                    style={{ padding: '12px 20px', fontSize: '0.84rem', fontWeight: 700, marginTop: '8px', width: '100%' }}
                   >
-                    <Truck size={16} />
-                    <span>{regStatus === 'SUBMITTING' ? 'Registering Driver…' : 'Register Commercial Driver'}</span>
+                    {regStatus === 'SUBMITTING' ? 'Registering Driver…' : 'Register & Enter Driver Cockpit'}
                   </button>
                 </form>
               )}
 
-              {/* --------------------------------------------------------
-                  TAB 2: FLEET VEHICLE REGISTRATION
-                  -------------------------------------------------------- */}
+              {/* Vehicle Form */}
               {registerTab === 'VEHICLE' && (
                 <form onSubmit={handleRegisterVehicle} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
@@ -1680,39 +2262,6 @@ export default function App() {
 
                   <div>
                     <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '6px' }}>
-                      Vehicle Make & Model
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Tata Starbus Ultra 32-Seater"
-                      value={regVehicleModel}
-                      onChange={(e) => setRegVehicleModel(e.target.value)}
-                      className="form-input"
-                      style={{ width: '100%' }}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '6px' }}>
-                      Assign Primary Driver (Optional)
-                    </label>
-                    <select
-                      value={regVehicleDriverId}
-                      onChange={(e) => setRegVehicleDriverId(e.target.value)}
-                      className="form-input"
-                      style={{ width: '100%', cursor: 'pointer' }}
-                    >
-                      <option value="">Unassigned (Assign Later)</option>
-                      {availableDrivers.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name} ({d.license_number})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '6px' }}>
                       Designated Corridor / Route
                     </label>
                     <input
@@ -1729,27 +2278,14 @@ export default function App() {
                     type="submit"
                     disabled={regStatus === 'SUBMITTING'}
                     className="btn btn-primary"
-                    style={{
-                      padding: '12px 20px',
-                      fontSize: '0.84rem',
-                      fontWeight: 700,
-                      marginTop: '8px',
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                    }}
+                    style={{ padding: '12px 20px', fontSize: '0.84rem', fontWeight: 700, marginTop: '8px', width: '100%' }}
                   >
-                    <Car size={16} />
-                    <span>{regStatus === 'SUBMITTING' ? 'Provisioning Vehicle…' : 'Register Fleet Vehicle'}</span>
+                    {regStatus === 'SUBMITTING' ? 'Provisioning Vehicle…' : 'Register Vehicle & Open Console'}
                   </button>
                 </form>
               )}
 
-              {/* --------------------------------------------------------
-                  TAB 3: PASSENGER REGISTRATION
-                  -------------------------------------------------------- */}
+              {/* Passenger Form */}
               {registerTab === 'PASSENGER' && (
                 <form onSubmit={handleRegisterPassenger} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div>
@@ -1801,64 +2337,13 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '6px' }}>
-                        Transit Route
-                      </label>
-                      <input
-                        type="text"
-                        value={regPassengerRoute}
-                        onChange={(e) => setRegPassengerRoute(e.target.value)}
-                        className="form-input"
-                        style={{ width: '100%' }}
-                      />
-                    </div>
-
-                    <div>
-                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, marginBottom: '6px' }}>
-                        Seat Allocation
-                      </label>
-                      <input
-                        type="text"
-                        value={regPassengerSeat}
-                        onChange={(e) => setRegPassengerSeat(e.target.value)}
-                        className="form-input"
-                        style={{ width: '100%' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div style={{ padding: '12px 14px', borderRadius: '12px', backgroundColor: '#eef6fc', border: '1px solid #d0e4f7' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Shield size={16} style={{ color: '#2563eb' }} />
-                      <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#1e40af' }}>
-                        Crowdsourced Passenger Safety Shield
-                      </span>
-                    </div>
-                    <p style={{ fontSize: '0.68rem', color: '#3b82f6', marginTop: '3px' }}>
-                      Activating your passenger profile enables live seat occupancy tracking, route ETA updates, and one-tap SOS alerts.
-                    </p>
-                  </div>
-
                   <button
                     type="submit"
                     disabled={regStatus === 'SUBMITTING'}
                     className="btn btn-primary"
-                    style={{
-                      padding: '12px 20px',
-                      fontSize: '0.84rem',
-                      fontWeight: 700,
-                      marginTop: '8px',
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                    }}
+                    style={{ padding: '12px 20px', fontSize: '0.84rem', fontWeight: 700, marginTop: '8px', width: '100%' }}
                   >
-                    <Users size={16} />
-                    <span>{regStatus === 'SUBMITTING' ? 'Saving Profile…' : 'Activate Passenger Profile & Track Bus'}</span>
+                    {regStatus === 'SUBMITTING' ? 'Saving Profile…' : 'Activate Profile & Open Passenger App'}
                   </button>
                 </form>
               )}

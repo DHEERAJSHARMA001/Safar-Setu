@@ -92,6 +92,7 @@ export default function DriverMobileView({
   selectedVehicle = 'JK02-1234',
   onVehicleChange,
   activeDriver,
+  driverSubView = 'COCKPIT',
 }) {
   // Sensor & Telemetry State
   const [sensorState, setSensorState] = useState(sensorEngine.getState());
@@ -156,6 +157,20 @@ export default function DriverMobileView({
       setVehicleReg(selectedVehicle);
     }
   }, [selectedVehicle]);
+
+  useEffect(() => {
+    if (driverSubView === 'LOGS') {
+      setShowOutboxDrawer(true);
+      setShowImuDetails(false);
+    } else if (driverSubView === 'DIAG') {
+      setShowImuDetails(true);
+      setShowVisionDiagnostics(true);
+      setShowOutboxDrawer(false);
+    } else {
+      setShowOutboxDrawer(false);
+      setShowImuDetails(false);
+    }
+  }, [driverSubView]);
 
   // Video preview element
   const videoRef = useRef(null);
