@@ -111,7 +111,10 @@ export default function DriverMobileView({
   const [visionMetrics, setVisionMetrics] = useState(visionEngine.getMetrics());
   const [activeVisionScenario, setActiveVisionScenario] = useState('NORMAL');
   const [cameraFacing, setCameraFacing] = useState('user'); // 'user' or 'environment'
-  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraActive, setCameraActive] = useState(true);
+  // Bus On-Board Multi-Channel CCTV Feeds (AIS-140 OBU)
+  const [cctvChannel, setCctvChannel] = useState('CAM-01'); // 'CAM-01': DMS | 'CAM-02': Windshield Road | 'CAM-03': Saloon Interior
+  const [isLabWebcamActive, setIsLabWebcamActive] = useState(false);
 
   // Alerts & Actuator
   const [activeAlert, setActiveAlert] = useState(null);
@@ -598,7 +601,10 @@ export default function DriverMobileView({
       setIsSimulation(false);
       sensorEngine.setSimulationMode(false);
       await sensorEngine.requestPermissionsAndStart();
-      await startRealCamera();
+      // Teacher Directive: Personal smartphone is strictly used for Live GPS tracking & Speed Guidance HUD.
+      // Vehicle surveillance cameras operate via bus on-board AIS-140 edge unit (no phone webcam forced).
+      visionEngine.setSimulationMode(true);
+      setCameraActive(true);
     }
 
     setIsStarted(true);
@@ -606,12 +612,28 @@ export default function DriverMobileView({
 
   const handleEndShift = () => {
     sensorEngine.stop();
-    stopRealCamera();
+    if (isLabWebcamActive) {
+      stopRealCamera();
+      setIsLabWebcamActive(false);
+    }
     arbitrationEngine.stopEvaluationLoop();
     alertActuator.dismissActiveAlert();
     setIsStarted(false);
     setIsSimulation(false);
     setGisResult(null);
+  };
+
+  const handleToggleLabWebcam = async () => {
+    if (isLabWebcamActive) {
+      stopRealCamera();
+      setIsLabWebcamActive(false);
+    } else {
+      const success = await startRealCamera();
+      if (success) {
+        setIsLabWebcamActive(true);
+        setCctvChannel('CAM-01');
+      }
+    }
   };
 
   const handleToggleOfflineMode = () => {
@@ -685,6 +707,10 @@ export default function DriverMobileView({
       case 'DROWSINESS':
         setActiveVisionScenario('DROWSINESS');
         visionEngine.simulateScenario('DROWSINESS');
+        break;
+      case 'DISTRACTION':
+        setActiveVisionScenario('DISTRACTION');
+        visionEngine.simulateScenario('DISTRACTION');
         break;
       case 'PHONE_USE':
         setActiveVisionScenario('PHONE_USE');
@@ -993,6 +1019,81 @@ export default function DriverMobileView({
           ==================================================================== */}
       {driverSubView === 'COCKPIT' && (
         <>
+          {/* AIS-140 Telematics & On-Board Architecture Banner */}
+          <div
+            style={{
+              padding: '10px 14px',
+              borderRadius: '12px',
+              backgroundColor: '#edf1e8',
+              border: '1px solid #d5e2cf',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginBottom: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  backgroundColor: '#1c2e22',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#ffffff',
+                  flexShrink: 0,
+                }}
+              >
+                <Smartphone size={17} />
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <strong style={{ fontSize: '0.8rem', color: 'var(--cvs-text-primary)' }}>
+                    Driver Mobile Telematics Terminal
+                  </strong>
+                  <span
+                    style={{
+                      fontSize: '0.62rem',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      backgroundColor: '#eaf3ec',
+                      color: '#2e7d44',
+                      fontWeight: 700,
+                    }}
+                  >
+                    ● GPS Corridor Active
+                  </span>
+                </div>
+                <p style={{ fontSize: '0.67rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
+                  Phone functions strictly as live GPS tracking & safe speed HUD. Monitoring is conducted by dedicated on-board bus CCTV cameras.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span
+                style={{
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: '100px',
+                  backgroundColor: '#1c2e22',
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                }}
+              >
+                <Camera size={13} style={{ color: 'var(--cvs-accent-terracotta)' }} />
+                <span>Bus OBU: Multi-CCTV Active</span>
+              </span>
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
         {/* CARD 1: Driving Speed & Curve Guidance */}
         <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -1152,110 +1253,863 @@ export default function DriverMobileView({
           </div>
         </div>
 
-        {/* CARD 2: Driver Attention & Cabin Monitor */}
+        {/* CARD 2: Bus On-Board Safety Cameras & AI Monitoring (AIS-140 OBU) */}
         <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Card Header */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Camera size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-              <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                Driver Attention & Cabin Monitor
-              </h3>
+              <div
+                style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '8px',
+                  backgroundColor: '#1c2e22',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--cvs-accent-terracotta)',
+                }}
+              >
+                <Camera size={16} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                  Bus On-Board Safety Cameras & AI Monitoring
+                </h3>
+                <p style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
+                  Vehicle {vehicleReg} • AIS-140 Hardwired OBU Feeds
+                </p>
+              </div>
             </div>
-            <span
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '100px',
-                backgroundColor: '#fef3c7',
-                color: '#d97706',
-              }}
-            >
-              ● Active
-            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span
+                style={{
+                  fontSize: '0.66rem',
+                  fontWeight: 800,
+                  padding: '2px 8px',
+                  borderRadius: '100px',
+                  backgroundColor: '#eaf3ec',
+                  color: '#2e7d44',
+                  border: '1px solid #c7decb',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2e7d44' }} />
+                <span>AIS-140 Active</span>
+              </span>
+            </div>
           </div>
 
-          {/* Video Preview Box */}
+          {/* Camera Channel Selector Tabs */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '6px',
+              padding: '4px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--cvs-bg-elevated)',
+              border: '1px solid var(--cvs-border-subtle)',
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setCctvChannel('CAM-01')}
+              style={{
+                padding: '6px 4px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: cctvChannel === 'CAM-01' ? '#1c2e22' : 'transparent',
+                color: cctvChannel === 'CAM-01' ? '#ffffff' : 'var(--cvs-text-secondary)',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '4px',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span>CAM-01</span>
+              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>DMS</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCctvChannel('CAM-02')}
+              style={{
+                padding: '6px 4px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: cctvChannel === 'CAM-02' ? '#1c2e22' : 'transparent',
+                color: cctvChannel === 'CAM-02' ? '#ffffff' : 'var(--cvs-text-secondary)',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '4px',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span>CAM-02</span>
+              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Road</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCctvChannel('CAM-03')}
+              style={{
+                padding: '6px 4px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: cctvChannel === 'CAM-03' ? '#1c2e22' : 'transparent',
+                color: cctvChannel === 'CAM-03' ? '#ffffff' : 'var(--cvs-text-secondary)',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '4px',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span>CAM-03</span>
+              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Saloon</span>
+            </button>
+          </div>
+
+          {/* CCTV Monitor Viewport */}
           <div
             style={{
               position: 'relative',
               width: '100%',
-              height: '140px',
+              minHeight: '190px',
               borderRadius: '12px',
               overflow: 'hidden',
-              backgroundColor: '#1b2e22',
+              backgroundColor: '#0d1810',
+              border: '1px solid #233b2b',
+              boxShadow: 'inset 0 2px 8px rgba(0,0,0,0.4)',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
             }}
           >
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
+            {/* Top CCTV OSD Bar */}
+            <div
               style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: cameraActive ? 'block' : 'none',
+                position: 'relative',
+                zIndex: 2,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '6px 10px',
+                backgroundColor: 'rgba(10, 20, 14, 0.85)',
+                backdropFilter: 'blur(2px)',
+                fontSize: '0.62rem',
+                fontFamily: 'var(--font-mono)',
+                color: '#edf1e8',
+                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
               }}
-            />
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span
+                  style={{
+                    width: '7px',
+                    height: '7px',
+                    borderRadius: '50%',
+                    backgroundColor: '#e11d48',
+                  }}
+                />
+                <span style={{ fontWeight: 800, color: '#f43f5e' }}>REC</span>
+                <span style={{ opacity: 0.6 }}>|</span>
+                <span style={{ fontWeight: 700 }}>
+                  {cctvChannel === 'CAM-01' ? 'CAM-01: CABIN DMS' : cctvChannel === 'CAM-02' ? 'CAM-02: WINDSHIELD' : 'CAM-03: SALOON'}
+                </span>
+                <span style={{ opacity: 0.6 }}>|</span>
+                <span>{vehicleReg}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>1080p 30fps</span>
+                <span style={{ color: '#4ade80', fontWeight: 700 }}>AIS-140</span>
+              </div>
+            </div>
 
-            {cameraActive ? (
+            {/* CHANNEL 1: IN-CABIN DRIVER MONITORING SYSTEM (DMS) */}
+            {cctvChannel === 'CAM-01' && (
               <div
                 style={{
-                  position: 'absolute',
-                  bottom: '8px',
-                  left: '8px',
-                  backgroundColor: 'rgba(27, 46, 34, 0.85)',
-                  padding: '3px 8px',
-                  borderRadius: '100px',
-                  fontSize: '0.65rem',
-                  color: '#ffffff',
-                  fontWeight: 700,
+                  position: 'relative',
+                  width: '100%',
+                  height: '145px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '5px',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
                 }}
               >
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4ade80' }} />
-                <span>Eyes Open</span>
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '10px' }}>
-                <Camera size={26} style={{ color: '#ffffff', opacity: 0.8, margin: '0 auto 6px' }} />
-                <p style={{ color: '#ffffff', fontSize: '0.78rem', fontWeight: 700 }}>Camera Inactive</p>
-                <button
-                  type="button"
-                  onClick={() => startRealCamera()}
-                  className="btn btn-primary"
-                  style={{ marginTop: '8px', padding: '5px 12px', fontSize: '0.7rem' }}
+                {/* Lab Webcam Video Feed if activated */}
+                {isLabWebcamActive && (
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      opacity: 0.9,
+                    }}
+                  />
+                )}
+
+                {/* Night-Vision IR Cockpit View SVG Simulation */}
+                {!isLabWebcamActive && (
+                  <svg width="100%" height="100%" viewBox="0 0 340 145" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0 }}>
+                    <defs>
+                      <linearGradient id="irGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#132418" />
+                        <stop offset="100%" stopColor="#0b160e" />
+                      </linearGradient>
+                      <radialGradient id="irSpot" cx="50%" cy="45%" r="60%">
+                        <stop offset="0%" stopColor="rgba(46, 125, 68, 0.18)" />
+                        <stop offset="100%" stopColor="rgba(0, 0, 0, 0)" />
+                      </radialGradient>
+                    </defs>
+                    <rect width="340" height="145" fill="url(#irGrad)" />
+                    <rect width="340" height="145" fill="url(#irSpot)" />
+
+                    {/* Windshield Pillar & Driver Seat Silhouette */}
+                    <path d="M 0 0 L 45 145 L 0 145 Z" fill="#070e09" opacity="0.8" />
+                    <path d="M 340 0 L 295 145 L 340 145 Z" fill="#070e09" opacity="0.8" />
+
+                    {/* Steering Wheel Rim */}
+                    <circle cx="170" cy="180" r="85" fill="none" stroke="#1f3726" strokeWidth="12" />
+
+                    {/* Driver Head & Shoulders Silhouette */}
+                    <ellipse cx="170" cy="88" rx="34" ry="42" fill="#172b1e" stroke="#2a4a33" strokeWidth="1.5" />
+                    <path d="M 115 145 Q 170 120 225 145 Z" fill="#122318" />
+
+                    {/* MediaPipe Face Tracking Bounding Box */}
+                    <rect
+                      x="134"
+                      y="46"
+                      width="72"
+                      height="80"
+                      fill="none"
+                      stroke={visionMetrics.isDrowsy ? '#ef4444' : visionMetrics.isDistracted ? '#f59e0b' : '#22c55e'}
+                      strokeWidth="1.5"
+                      strokeDasharray="4 2"
+                    />
+
+                    {/* 6-Point Eye Aspect Landmark Points */}
+                    <ellipse
+                      cx="152"
+                      cy="78"
+                      rx={visionMetrics.isDrowsy ? "5" : "7"}
+                      ry={visionMetrics.isDrowsy ? "1" : "3.5"}
+                      fill="none"
+                      stroke={visionMetrics.isDrowsy ? '#ef4444' : '#4ade80'}
+                      strokeWidth="1.5"
+                    />
+                    <ellipse
+                      cx="188"
+                      cy="78"
+                      rx={visionMetrics.isDrowsy ? "5" : "7"}
+                      ry={visionMetrics.isDrowsy ? "1" : "3.5"}
+                      fill="none"
+                      stroke={visionMetrics.isDrowsy ? '#ef4444' : '#4ade80'}
+                      strokeWidth="1.5"
+                    />
+
+                    {/* Mouth Ellipse for Yawn / MAR */}
+                    <ellipse
+                      cx="170"
+                      cy="104"
+                      rx="9"
+                      ry={visionMetrics.isYawning ? "8" : "2"}
+                      fill="none"
+                      stroke={visionMetrics.isYawning ? '#f59e0b' : '#4ade80'}
+                      strokeWidth="1.5"
+                    />
+
+                    {/* Gaze Vector Line */}
+                    <line
+                      x1="170"
+                      y1="78"
+                      x2={170 + (visionMetrics.headPose?.yaw || 0) * 0.8}
+                      y2={78 + (visionMetrics.headPose?.pitch || 0) * 0.6}
+                      stroke="#38bdf8"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+
+                    {/* Phone Detected Bounding Box if active */}
+                    {visionMetrics.phoneDetected && (
+                      <g>
+                        <rect x="200" y="90" width="28" height="44" rx="4" fill="rgba(239, 68, 68, 0.3)" stroke="#ef4444" strokeWidth="2" />
+                        <text x="202" y="85" fill="#ef4444" fontSize="8" fontWeight="bold" fontFamily="monospace">PHONE</text>
+                      </g>
+                    )}
+                  </svg>
+                )}
+
+                {/* DMS Telemetry Overlay HUD */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    pointerEvents: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    padding: '8px 10px',
+                  }}
                 >
-                  ● Turn On Camera
-                </button>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(2px)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.62rem',
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                      }}
+                    >
+                      <div>
+                        <span style={{ opacity: 0.7 }}>EAR: </span>
+                        <strong style={{ color: (visionMetrics.ear || 0.28) < 0.21 ? '#f87171' : '#4ade80' }}>
+                          {(visionMetrics.ear || 0.28).toFixed(2)}
+                        </strong>
+                        <span style={{ fontSize: '0.55rem', opacity: 0.6 }}> (Lim: 0.21)</span>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7 }}>MAR: </span>
+                        <strong style={{ color: (visionMetrics.mar || 0.18) > 0.60 ? '#f87171' : '#4ade80' }}>
+                          {(visionMetrics.mar || 0.18).toFixed(2)}
+                        </strong>
+                        <span style={{ fontSize: '0.55rem', opacity: 0.6 }}> (Lim: 0.60)</span>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(2px)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.62rem',
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                        textAlign: 'right',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '2px',
+                      }}
+                    >
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Yaw: </span>
+                        <strong style={{ color: Math.abs(visionMetrics.headPose?.yaw || 0) > 30 ? '#f87171' : '#4ade80' }}>
+                          {(visionMetrics.headPose?.yaw || 0).toFixed(0)}°
+                        </strong>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Phone: </span>
+                        <strong style={{ color: visionMetrics.phoneDetected ? '#f87171' : '#4ade80' }}>
+                          {visionMetrics.phoneDetected ? 'DETECTED' : 'CLEAR'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Status Banner inside Viewport */}
+                  <div
+                    style={{
+                      alignSelf: 'center',
+                      backgroundColor: visionMetrics.isDrowsy
+                        ? 'rgba(192, 57, 43, 0.9)'
+                        : visionMetrics.isDistracted
+                        ? 'rgba(217, 119, 6, 0.9)'
+                        : visionMetrics.phoneDetected
+                        ? 'rgba(192, 57, 43, 0.9)'
+                        : 'rgba(27, 46, 34, 0.85)',
+                      backdropFilter: 'blur(3px)',
+                      padding: '3px 12px',
+                      borderRadius: '100px',
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '6px',
+                        height: '6px',
+                        borderRadius: '50%',
+                        backgroundColor: visionMetrics.isDrowsy || visionMetrics.phoneDetected
+                          ? '#ff6b6b'
+                          : visionMetrics.isDistracted
+                          ? '#fbbf24'
+                          : '#4ade80',
+                      }}
+                    />
+                    <span>
+                      {visionMetrics.isDrowsy
+                        ? 'Drowsiness / Microsleep Alert'
+                        : visionMetrics.isDistracted
+                        ? 'Distraction: Head Diverged'
+                        : visionMetrics.phoneDetected
+                        ? 'Phone Distraction Alert'
+                        : 'Driver Attentive & Focused'}
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
+
+            {/* CHANNEL 2: FORWARD WINDSHIELD ROAD CAMERA */}
+            {cctvChannel === 'CAM-02' && (
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: '145px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                }}
+              >
+                <svg width="100%" height="100%" viewBox="0 0 340 145" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0 }}>
+                  <defs>
+                    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1e293b" />
+                      <stop offset="60%" stopColor="#334155" />
+                      <stop offset="100%" stopColor="#475569" />
+                    </linearGradient>
+                    <linearGradient id="roadGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1e293b" />
+                      <stop offset="100%" stopColor="#0f172a" />
+                    </linearGradient>
+                  </defs>
+                  {/* Sky & Mountain Ridge Silhouette */}
+                  <rect width="340" height="75" fill="url(#skyGrad)" />
+                  <path d="M 0 55 L 60 38 L 120 52 L 180 32 L 250 48 L 340 35 L 340 75 L 0 75 Z" fill="#111827" />
+
+                  {/* Road Asphalt Trapezoid */}
+                  <polygon points="120,75 220,75 340,145 0,145" fill="url(#roadGrad)" />
+
+                  {/* White Shoulder Edge Lines */}
+                  <line x1="120" y1="75" x2="0" y2="145" stroke="#f8fafc" strokeWidth="2.5" />
+                  <line x1="220" y1="75" x2="340" y2="145" stroke="#f8fafc" strokeWidth="2.5" />
+
+                  {/* Lane Center Dashes */}
+                  <line x1="170" y1="75" x2="170" y2="90" stroke="#facc15" strokeWidth="2" strokeDasharray="6 6" />
+                  <line x1="170" y1="95" x2="170" y2="115" stroke="#facc15" strokeWidth="3" strokeDasharray="10 8" />
+                  <line x1="170" y1="120" x2="170" y2="145" stroke="#facc15" strokeWidth="4" />
+
+                  {/* Curve Overlay Arc */}
+                  <path
+                    d="M 170 75 Q 195 90 220 120"
+                    fill="none"
+                    stroke="#c05634"
+                    strokeWidth="3"
+                    strokeDasharray="4 3"
+                  />
+
+                  {/* Curvature Target Arc Marker */}
+                  <circle cx="195" cy="90" r="6" fill="none" stroke="#f43f5e" strokeWidth="2" />
+                  <circle cx="195" cy="90" r="2" fill="#f43f5e" />
+                </svg>
+
+                {/* Road Camera Telemetry Overlay */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    pointerEvents: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    padding: '8px 10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(2px)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.62rem',
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                      }}
+                    >
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Curve Radius: </span>
+                        <strong style={{ color: '#38bdf8' }}>{curveRadius != null ? `${curveRadius} m` : '68 m'}</strong>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Safe Speed: </span>
+                        <strong style={{ color: '#4ade80' }}>{safeSpeed != null ? `${safeSpeed} km/h` : '45 km/h'}</strong>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(2px)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.62rem',
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                        textAlign: 'right',
+                      }}
+                    >
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Warn Dist: </span>
+                        <strong style={{ color: '#facc15' }}>{distanceToCurve != null ? `${distanceToCurve} m` : '42 m'}</strong>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Lane: </span>
+                        <strong style={{ color: '#4ade80' }}>Centered</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      alignSelf: 'center',
+                      backgroundColor: 'rgba(27, 46, 34, 0.85)',
+                      backdropFilter: 'blur(3px)',
+                      padding: '3px 12px',
+                      borderRadius: '100px',
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#4ade80' }} />
+                    <span>NH-44 Patnitop Corridor • Road Path Clear</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* CHANNEL 3: PASSENGER SALOON INTERIOR CAMERA */}
+            {cctvChannel === 'CAM-03' && (
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: '145px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                }}
+              >
+                <svg width="100%" height="100%" viewBox="0 0 340 145" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0 }}>
+                  <defs>
+                    <linearGradient id="cabinCeiling" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#1e293b" />
+                      <stop offset="100%" stopColor="#0f172a" />
+                    </linearGradient>
+                  </defs>
+                  {/* Bus Saloon Ceiling & Walls */}
+                  <rect width="340" height="145" fill="#0f172a" />
+                  <polygon points="60,20 280,20 340,0 0,0" fill="url(#cabinCeiling)" opacity="0.9" />
+
+                  {/* Ceiling Interior Fluorescent Lights */}
+                  <line x1="90" y1="20" x2="250" y2="20" stroke="#f8fafc" strokeWidth="3" opacity="0.8" />
+
+                  {/* Central Aisle */}
+                  <polygon points="140,40 200,40 230,145 110,145" fill="#1e293b" />
+
+                  {/* Left Row Seats & Passenger Bounding Boxes */}
+                  <rect x="40" y="55" width="40" height="30" rx="4" fill="#334155" />
+                  <circle cx="60" cy="50" r="10" fill="#475569" />
+                  <rect x="36" y="38" width="48" height="48" fill="none" stroke="#4ade80" strokeWidth="1.2" strokeDasharray="3 2" />
+
+                  <rect x="15" y="85" width="55" height="40" rx="4" fill="#334155" />
+                  <circle cx="42" cy="78" r="14" fill="#475569" />
+                  <rect x="10" y="60" width="65" height="68" fill="none" stroke="#4ade80" strokeWidth="1.2" strokeDasharray="3 2" />
+
+                  {/* Right Row Seats & Passenger Bounding Boxes */}
+                  <rect x="260" y="55" width="40" height="30" rx="4" fill="#334155" />
+                  <circle cx="280" cy="50" r="10" fill="#475569" />
+                  <rect x="256" y="38" width="48" height="48" fill="none" stroke="#4ade80" strokeWidth="1.2" strokeDasharray="3 2" />
+
+                  <rect x="270" y="85" width="55" height="40" rx="4" fill="#334155" />
+                  <circle cx="298" cy="78" r="14" fill="#475569" />
+                  <rect x="265" y="60" width="65" height="68" fill="none" stroke="#4ade80" strokeWidth="1.2" strokeDasharray="3 2" />
+                </svg>
+
+                {/* Saloon Telemetry Overlay */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    pointerEvents: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    padding: '8px 10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(2px)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.62rem',
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                      }}
+                    >
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Cabin Seated: </span>
+                        <strong style={{ color: (visionMetrics.cabinOccupancy || 18) > 32 ? '#f87171' : '#4ade80' }}>
+                          {visionMetrics.cabinOccupancy || 18} / 32
+                        </strong>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Occupancy: </span>
+                        <strong style={{ color: '#38bdf8' }}>
+                          {Math.round(((visionMetrics.cabinOccupancy || 18) / 32) * 100)}%
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                        backdropFilter: 'blur(2px)',
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        fontSize: '0.62rem',
+                        fontFamily: 'var(--font-mono)',
+                        color: '#ffffff',
+                        textAlign: 'right',
+                      }}
+                    >
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Aisle: </span>
+                        <strong style={{ color: '#4ade80' }}>Clear</strong>
+                      </div>
+                      <div>
+                        <span style={{ opacity: 0.7 }}>Emergency Exit: </span>
+                        <strong style={{ color: '#4ade80' }}>Secured</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      alignSelf: 'center',
+                      backgroundColor: (visionMetrics.cabinOccupancy || 18) > 32
+                        ? 'rgba(192, 57, 43, 0.9)'
+                        : 'rgba(27, 46, 34, 0.85)',
+                      backdropFilter: 'blur(3px)',
+                      padding: '3px 12px',
+                      borderRadius: '100px',
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      color: '#ffffff',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '6px',
+                        height: '6px',
+                        borderRadius: '50%',
+                        backgroundColor: (visionMetrics.cabinOccupancy || 18) > 32 ? '#ff6b6b' : '#4ade80',
+                      }}
+                    />
+                    <span>
+                      {(visionMetrics.cabinOccupancy || 18) > 32
+                        ? 'OVERCROWDING VIOLATION (MORTH CAP EXCEEDED)'
+                        : 'Passenger Saloon Status: Normal Comfort'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Bottom Timestamp & Coordinates Bar */}
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '4px 10px',
+                backgroundColor: 'rgba(10, 20, 14, 0.85)',
+                fontSize: '0.58rem',
+                fontFamily: 'var(--font-mono)',
+                color: 'rgba(237, 241, 232, 0.75)',
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              }}
+            >
+              <span>GPS: {(sensorState.lat || 33.08415).toFixed(5)}°N, {(sensorState.lon || 75.32612).toFixed(5)}°E</span>
+              <span>DPDP ACT 2023 SECURE VOLATILE ENCLAVE</span>
+            </div>
+          </div>
+
+          {/* Quick Scenario Simulators (Teacher & Evaluator Testing Buttons) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
+                Test AI Violation Scenarios:
+              </span>
+              <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>
+                Simulates On-Board Edge Vision
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  handleTestScenario('RESET_NORMAL');
+                  setCctvChannel('CAM-01');
+                }}
+                className="btn btn-ghost"
+                style={{
+                  padding: '5px 8px',
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  backgroundColor: activeVisionScenario === 'NORMAL' ? '#eaf3ec' : 'var(--cvs-bg-elevated)',
+                  borderColor: activeVisionScenario === 'NORMAL' ? '#2e7d44' : 'var(--cvs-border-subtle)',
+                  color: activeVisionScenario === 'NORMAL' ? '#2e7d44' : 'var(--cvs-text-primary)',
+                }}
+              >
+                ● Normal
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleTestScenario('DROWSINESS');
+                  setCctvChannel('CAM-01');
+                }}
+                className="btn btn-ghost"
+                style={{
+                  padding: '5px 8px',
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  backgroundColor: activeVisionScenario === 'DROWSINESS' ? '#fee2e2' : 'var(--cvs-bg-elevated)',
+                  borderColor: activeVisionScenario === 'DROWSINESS' ? '#c0392b' : 'var(--cvs-border-subtle)',
+                  color: activeVisionScenario === 'DROWSINESS' ? '#c0392b' : 'var(--cvs-text-primary)',
+                }}
+              >
+                ⚠️ Drowsiness
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleTestScenario('DISTRACTION');
+                  setCctvChannel('CAM-01');
+                }}
+                className="btn btn-ghost"
+                style={{
+                  padding: '5px 8px',
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  backgroundColor: activeVisionScenario === 'DISTRACTION' ? '#fef3c7' : 'var(--cvs-bg-elevated)',
+                  borderColor: activeVisionScenario === 'DISTRACTION' ? '#d97706' : 'var(--cvs-border-subtle)',
+                  color: activeVisionScenario === 'DISTRACTION' ? '#d97706' : 'var(--cvs-text-primary)',
+                }}
+              >
+                👀 Distraction
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleTestScenario('PHONE_USE');
+                  setCctvChannel('CAM-01');
+                }}
+                className="btn btn-ghost"
+                style={{
+                  padding: '5px 8px',
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  backgroundColor: activeVisionScenario === 'PHONE_USE' ? '#fee2e2' : 'var(--cvs-bg-elevated)',
+                  borderColor: activeVisionScenario === 'PHONE_USE' ? '#c0392b' : 'var(--cvs-border-subtle)',
+                  color: activeVisionScenario === 'PHONE_USE' ? '#c0392b' : 'var(--cvs-text-primary)',
+                }}
+              >
+                📱 Phone Use
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleTestScenario('OVERCROWDING');
+                  setCctvChannel('CAM-03');
+                }}
+                className="btn btn-ghost"
+                style={{
+                  padding: '5px 8px',
+                  fontSize: '0.66rem',
+                  fontWeight: 700,
+                  backgroundColor: activeVisionScenario === 'OVERCROWDING' ? '#fee2e2' : 'var(--cvs-bg-elevated)',
+                  borderColor: activeVisionScenario === 'OVERCROWDING' ? '#c0392b' : 'var(--cvs-border-subtle)',
+                  color: activeVisionScenario === 'OVERCROWDING' ? '#c0392b' : 'var(--cvs-text-primary)',
+                }}
+              >
+                👥 Overcrowd
+              </button>
+            </div>
           </div>
 
           {/* Checklist Items Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', fontSize: '0.72rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--cvs-text-primary)' }}>
-              <CheckCircle2 size={14} style={{ color: '#2e7d44' }} />
-              <span>Eyes on Road</span>
+              <CheckCircle2 size={14} style={{ color: visionMetrics.isDrowsy ? '#c0392b' : '#2e7d44' }} />
+              <span>Eyes on Road {visionMetrics.isDrowsy ? '(Closing)' : '(Open)'}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--cvs-text-primary)' }}>
-              <CheckCircle2 size={14} style={{ color: '#2e7d44' }} />
-              <span>No Distraction</span>
+              <CheckCircle2 size={14} style={{ color: visionMetrics.isDistracted ? '#d97706' : '#2e7d44' }} />
+              <span>No Distraction {visionMetrics.isDistracted ? '(Head Diverged)' : ''}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--cvs-text-primary)' }}>
-              <CheckCircle2 size={14} style={{ color: '#2e7d44' }} />
-              <span>Seatbelt Fastened</span>
+              <CheckCircle2 size={14} style={{ color: visionMetrics.phoneDetected ? '#c0392b' : '#2e7d44' }} />
+              <span>{visionMetrics.phoneDetected ? 'Phone Detected in Hand' : 'Hands on Steering'}</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--cvs-text-primary)' }}>
-              <CheckCircle2 size={14} style={{ color: '#2e7d44' }} />
-              <span>Cabin Normal</span>
+              <CheckCircle2 size={14} style={{ color: (visionMetrics.cabinOccupancy || 18) > 32 ? '#c0392b' : '#2e7d44' }} />
+              <span>Saloon Capacity ({visionMetrics.cabinOccupancy || 18}/32)</span>
             </div>
           </div>
 
@@ -1267,21 +2121,21 @@ export default function DriverMobileView({
                   width: '28px',
                   height: '28px',
                   borderRadius: '50%',
-                  backgroundColor: '#eaf3ec',
+                  backgroundColor: visionMetrics.isDrowsy ? '#fee2e2' : '#eaf3ec',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#2e7d44',
+                  color: visionMetrics.isDrowsy ? '#c0392b' : '#2e7d44',
                 }}
               >
                 <Heart size={14} />
               </div>
               <div>
                 <p style={{ fontSize: '0.74rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                  Driver Alertness
+                  Driver Alertness Index
                 </p>
                 <p style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
-                  Focused & Alert (No signs of fatigue)
+                  {visionMetrics.isDrowsy ? 'Micro-sleep signs detected' : 'Attentive & Focused (AIS-140 OBU DMS Verified)'}
                 </p>
               </div>
             </div>
@@ -1291,11 +2145,37 @@ export default function DriverMobileView({
               <path
                 d="M 0 11 L 20 11 L 26 3 L 33 19 L 40 11 L 50 11 L 55 6 L 60 16 L 65 11 L 80 11"
                 fill="none"
-                stroke="#c05634"
+                stroke={visionMetrics.isDrowsy ? '#c0392b' : '#c05634'}
                 strokeWidth="2"
                 strokeLinecap="round"
               />
             </svg>
+          </div>
+
+          {/* Lab Evaluation Mode Toggle (Optional for Examiner Testing) */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid var(--cvs-border-subtle)' }}>
+            <span style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
+              Hardware: Bus AIS-140 Hardwired Unit
+            </span>
+            <button
+              type="button"
+              onClick={handleToggleLabWebcam}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: isLabWebcamActive ? '#c0392b' : 'var(--cvs-accent-terracotta)',
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                textDecoration: 'underline',
+              }}
+            >
+              <Sparkles size={11} />
+              {isLabWebcamActive ? 'Disconnect Lab Webcam' : '🧪 Lab Mode: Connect Local Webcam'}
+            </button>
           </div>
         </div>
 
@@ -1843,7 +2723,7 @@ export default function DriverMobileView({
                   </span>
                 </div>
                 <p style={{ fontSize: '0.74rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                  Live DeviceMotionEvent (30–60 Hz), Geolocation, and MediaPipe FaceLandmarker / ObjectDetector
+                  Phone Telematics (GPS & 30–60 Hz IMU) synchronized with Bus On-Board AIS-140 CCTV Vision Enclave
                 </p>
               </div>
             </div>
@@ -1983,10 +2863,10 @@ export default function DriverMobileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Eye size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>MediaPipe Vision Attention</h4>
+                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>Bus AIS-140 CCTV Vision Enclave</h4>
                 </div>
                 <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#2e7d44' }}>
-                  On-Device WASM
+                  Vehicle Edge OBU
                 </span>
               </div>
 

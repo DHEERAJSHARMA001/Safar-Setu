@@ -447,6 +447,33 @@ export default function PassengerMobileView({
         </div>
       </div>
 
+      {/* Telematics Architecture Context Banner */}
+      <div
+        style={{
+          padding: '8px 14px',
+          borderRadius: '10px',
+          backgroundColor: '#edf1e8',
+          border: '1px solid #d5e2cf',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '8px',
+          fontSize: '0.72rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#2e7d44' }} />
+          <span style={{ color: 'var(--cvs-text-primary)' }}>
+            <strong>Live Bus Telematics:</strong> GPS position streamed live from Driver Mobile Terminal
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--cvs-text-secondary)', fontSize: '0.68rem' }}>
+          <Shield size={13} style={{ color: '#2e7d44' }} />
+          <span>Cabin Occupancy & Safety verified by Vehicle On-Board CCTV Saloon Camera</span>
+        </div>
+      </div>
+
       {/* ====================================================================
           SUB-VIEW 1: LIVE ROUTE TRACKING & TIMELINE (TRACKER)
           ==================================================================== */}

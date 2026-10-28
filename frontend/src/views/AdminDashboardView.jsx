@@ -1756,6 +1756,14 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                     <span style={{ color: 'var(--cvs-text-muted)' }}>Severity: </span>
                     <span>{evidenceData?.severity}</span>
                   </div>
+                  <div>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Camera Source: </span>
+                    <span style={{ color: '#2e7d44', fontWeight: 700 }}>Bus CAM-01 DMS (AIS-140)</span>
+                  </div>
+                  <div>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Telematics Stream: </span>
+                    <span>Driver Mobile GPS Terminal</span>
+                  </div>
                 </div>
               </div>
             )}

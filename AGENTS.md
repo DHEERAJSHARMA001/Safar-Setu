@@ -41,11 +41,17 @@ Maintain a strict separation of concerns across the monorepo:
 ## 3. Core 5-Stage Pipeline Specification
 
 ### Stage 1: Sense (Mobile Hardware & Telemetry Ingestion — FR-1, FR-2, FR-3)
-- **GPS Stream (1–5 Hz)**: Use `navigator.geolocation.watchPosition` (`enableHighAccuracy: true, maximumAge: 0, timeout: 3000`) to capture `latitude`, `longitude`, `speed` (fallback to Haversine $\Delta d / \Delta t$ if `coords.speed` is `null`), `heading`, and `accuracy`.
-- **IMU Gyroscope & Accelerometer Stream (30–60 Hz)**:
-  - Capture 3-axis angular velocity (`rotationRate.alpha`, `beta`, `gamma` in deg/s) and linear acceleration (`acceleration` or low-pass gravity-compensated `accelerationIncludingGravity`).
-  - Support one-tap mount calibration to zero out static cabin pitch/roll offsets.
-- **Camera Streams**: Use `navigator.mediaDevices.getUserMedia` supporting front camera (`facingMode: "user"` for Driver Monitoring) and rear camera (`facingMode: "environment"` for Cabin Occupancy / Road View).
+- **Driver Smartphone Terminal (GPS & Telematics HUD)**:
+  - The driver's personal smartphone is mounted strictly as a **Portable Telematics & Navigation Terminal** (no personal phone camera surveillance).
+  - Captures live GPS stream (1–5 Hz) via `navigator.geolocation.watchPosition` (`enableHighAccuracy: true, maximumAge: 0, timeout: 3000`) for `latitude`, `longitude`, `speed` (fallback to Haversine $\Delta d / \Delta t$ if `coords.speed` is `null`), `heading`, and `accuracy`.
+  - Captures IMU Gyroscope & Accelerometer stream (30–60 Hz) for 3-axis angular velocity and forward/lateral acceleration; supports one-tap mount calibration.
+  - Receives edge audio/haptic alert cues, syncs outbox blackbox records, and serves as the emergency SOS beacon.
+- **Vehicle On-Board Multi-Camera Edge Unit (AIS-140 CCTV System)**:
+  - Video surveillance and driver attentiveness monitoring are **strictly conducted by dedicated on-board vehicle CCTV cameras** hardwired to the bus's AIS-140 edge computing unit:
+    1. `CAM-01 In-Cabin DMS Camera`: Infrared wide-angle cabin camera facing the driver seat for fatigue, eye closure (EAR), yawning (MAR), head pose distraction, and mobile phone usage detection.
+    2. `CAM-02 Windshield Road Camera`: Forward-facing camera mounted behind rearview mirror monitoring road curvature, lane tracking, and headway clearance.
+    3. `CAM-03 Saloon Interior Camera`: Rearward passenger saloon camera monitoring seat occupancy, overcrowding, and passenger compartment safety.
+  - Video streams are processed on the vehicle's edge hardware (in-memory WASM/WebGL pipeline) and never require or force personal driver phone camera permissions. A secondary Lab Evaluation Mode allows evaluators to connect an external/laptop webcam for direct testing if requested.
 
 ### Stage 2: Perceive (Edge Vision & IMU Dead-Reckoning — FR-4, FR-8, FR-9, NFR-1)
 - **GPS-Denied IMU Dead-Reckoning (NFR-1)**:

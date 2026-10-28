@@ -887,7 +887,7 @@ export default function App() {
                   Driver Cockpit
                 </h3>
                 <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
-                  Restricted to licensed commercial vehicle drivers. Displays real-time speed guidance, offline Menger curve warnings, cabin attentiveness tracking, and in-cabin SOS.
+                  Driver mobile terminal for live GPS corridor tracking and safe speed guidance HUD. Synchronized with vehicle on-board AIS-140 CCTV cameras for fatigue and curve safety.
                 </p>
 
                 {/* Identity Preview Box */}
