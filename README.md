@@ -56,6 +56,30 @@ CVS_Project/
 
 ## 2. Quickstart & Startup Instructions
 
+### ⚡ One-Click Start & Stop (Recommended)
+
+You can launch and stop the full ecosystem with a single click:
+
+* **To Start All Services**:
+  * **Option A**: Double-click **`start.bat`** in File Explorer
+  * **Option B**: In PowerShell run:
+    ```powershell
+    .\start.ps1
+    ```
+  * *Automatically launches FastAPI on port 8000 and Vite PWA on port 5173, displaying local and mobile Wi-Fi URLs.*
+
+* **To Stop All Services**:
+  * **Option A**: Double-click **`stop.bat`** in File Explorer
+  * **Option B**: In PowerShell run:
+    ```powershell
+    .\stop.ps1
+    ```
+  * *Safely frees ports 8000 and 5173 and closes terminal windows.*
+
+---
+
+### Manual Startup (Alternative)
+
 ### Prerequisites
 - **Python 3.11+** (virtual environment recommended)
 - **Node.js 18+** & **npm**
