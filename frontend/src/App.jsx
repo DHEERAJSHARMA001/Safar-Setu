@@ -639,14 +639,14 @@ export default function App() {
   const getHeaderInfo = () => {
     switch (authRole) {
       case 'DRIVER': {
-        let subTitleText = 'Driving Speed HUD & Curves';
-        let subDesc = `Active Vehicle: ${selectedVehicle} • Speed Guidance & Cabin Safety`;
+        let subTitleText = 'Speed & Navigation';
+        let subDesc = `Vehicle ${selectedVehicle} • Live Driving Assistant`;
         if (driverSubView === 'LOGS') {
-          subTitleText = 'Tamper-Evident Blackbox Ledger';
-          subDesc = `Cryptographic SHA-256 Tamper-Proof Audit Chain • ${selectedVehicle}`;
+          subTitleText = 'Trip Safety Log';
+          subDesc = `Official Record of Trip Events & Advisories • ${selectedVehicle}`;
         } else if (driverSubView === 'DIAG') {
-          subTitleText = 'Hardware IMU & Telemetry Diagnostics';
-          subDesc = '3-Axis Gyroscope, Accelerometer & Edge Vision Diagnostics';
+          subTitleText = 'Vehicle System Diagnostics';
+          subDesc = 'Live Sensors, Satellite GPS & Camera Status';
         }
         return {
           title: `Driver Cockpit • ${subTitleText}`,
@@ -671,14 +671,14 @@ export default function App() {
         let subTitleText = 'Live Route Tracker';
         let subDesc = `Route 55 • Jammu Central ↔ Katra Basecamp • Vehicle ${selectedVehicle}`;
         if (passengerSubView === 'SEATS') {
-          subTitleText = 'Cabin Occupancy & Seating Comfort';
-          subDesc = 'Real-Time Cabin Seat Availability & Comfort Level';
+          subTitleText = 'Seat Availability & Comfort';
+          subDesc = 'Current Seat Availability & Cabin Comfort Status';
         } else if (passengerSubView === 'FEEDBACK') {
-          subTitleText = 'Trip Rating & Emergency SOS';
-          subDesc = 'Passenger Safety Review & Direct Authority Emergency Assistance';
+          subTitleText = 'Trip Feedback & Emergency Assistance';
+          subDesc = 'Share Your Feedback or Request Emergency Assistance';
         }
         return {
-          title: `Passenger Transit Hub • ${subTitleText}`,
+          title: `Passenger Portal • ${subTitleText}`,
           subtitle: subDesc,
           badge: 'Public Passenger',
           badgeColor: '#2563eb',
@@ -703,14 +703,14 @@ export default function App() {
           subTitleText = 'Live GIS Route Map';
           subDesc = 'Interactive Leaflet Fleet Map • NH44 Route Tracking';
         } else if (fleetSubView === 'VERIFY') {
-          subTitleText = 'Cryptographic Ledger Verifier';
-          subDesc = 'Tamper-Evident SHA-256 Chain Verification & Integrity Audit';
+          subTitleText = 'Trip Record Verification';
+          subDesc = 'Verify Authenticity and Integrity of Trip Records';
         } else if (fleetSubView === 'REPORTS') {
-          subTitleText = 'Regulatory Compliance Reports';
-          subDesc = 'Statutory AIS-140 & DPDP Act 2023 Compliance Logs';
+          subTitleText = 'Safety & Compliance Reports';
+          subDesc = 'Official Fleet Safety Summaries and Compliance Reports';
         }
         return {
-          title: `Fleet Operations Console • ${subTitleText}`,
+          title: `Fleet Console • ${subTitleText}`,
           subtitle: subDesc,
           badge: 'Transport Authority',
           badgeColor: '#c05634',
@@ -780,7 +780,7 @@ export default function App() {
                 Commercial Vehicle Safety Platform
               </h1>
               <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                Role-Based Access Control & Identity Gateway
+                Official Transit & Fleet Safety Portal
               </p>
             </div>
           </div>
@@ -829,13 +829,13 @@ export default function App() {
                 marginBottom: '10px',
               }}
             >
-              ✦ Strict Multi-Role Separation Architecture
+              ✦ Official Transit & Fleet Management Portal
             </span>
             <h2 style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--cvs-text-primary)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
-              Choose Your Authorized Operating Portal
+              Select Your Portal
             </h2>
             <p style={{ fontSize: '0.88rem', color: 'var(--cvs-text-secondary)', maxWidth: '640px', margin: '10px auto 0' }}>
-              Each section operates as an isolated environment with strict access control. Drivers, passengers, and fleet operators can only access their designated module.
+              Choose your portal below to access live navigation, transit schedules, or fleet operations.
             </p>
           </div>
 
@@ -887,7 +887,7 @@ export default function App() {
                   Driver Cockpit
                 </h3>
                 <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
-                  Driver mobile terminal for live GPS corridor tracking and safe speed guidance HUD. Synchronized with vehicle on-board AIS-140 CCTV cameras for fatigue and curve safety.
+                  Dedicated interface for commercial drivers. View real-time speed guidance, route navigation, and instant safety alerts during your shift.
                 </p>
 
                 {/* Identity Preview Box */}
@@ -923,7 +923,7 @@ export default function App() {
                     gap: '8px',
                   }}
                 >
-                  <span>Enter Driver Cockpit</span>
+                  <span>Enter Driver Portal</span>
                   <ArrowRight size={16} />
                 </button>
                 <button
@@ -940,7 +940,7 @@ export default function App() {
                     textDecoration: 'underline',
                   }}
                 >
-                  + Register New Commercial Driver
+                  + Register New Driver
                 </button>
               </div>
             </div>
@@ -991,7 +991,7 @@ export default function App() {
                   Passenger Transit App
                 </h3>
                 <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
-                  Designed for commuters and bus passengers. Real-time NH-44 bus tracking, live cabin seat availability, driver safety ratings, and one-tap Passenger Distress SOS.
+                  Real-time transit information for passengers. Track your bus live on the route, check current seat availability, and view trip details.
                 </p>
 
                 {/* Identity Preview Box */}
@@ -1027,7 +1027,7 @@ export default function App() {
                     gap: '8px',
                   }}
                 >
-                  <span>Open Passenger App</span>
+                  <span>Open Passenger Portal</span>
                   <ArrowRight size={16} />
                 </button>
                 <button
@@ -1044,7 +1044,7 @@ export default function App() {
                     textDecoration: 'underline',
                   }}
                 >
-                  + Setup New Passenger Profile
+                  + Register New Passenger
                 </button>
               </div>
             </div>
@@ -1098,7 +1098,7 @@ export default function App() {
                   Fleet Operations Console
                 </h3>
                 <p style={{ fontSize: '0.78rem', color: 'var(--cvs-text-secondary)', lineHeight: 1.5, marginBottom: '20px' }}>
-                  Restricted to Fleet Managers and Transport Authorities. Live Leaflet GIS fleet tracking, SHA-256 blackbox chain validator, driver scorecards, and audited DPDP evidence vault.
+                  Authorized access for fleet managers and operations teams. Monitor live fleet locations, safety compliance alerts, and operational reports.
                 </p>
 
                 {/* Security Passcode Box */}
@@ -1165,7 +1165,7 @@ export default function App() {
                     gap: '8px',
                   }}
                 >
-                  <span>Authorize & Enter Console</span>
+                  <span>Enter Fleet Console</span>
                   <Lock size={15} />
                 </button>
                 <button
@@ -1350,7 +1350,7 @@ export default function App() {
                   }}
                 >
                   <Gauge size={18} style={{ color: driverSubView === 'COCKPIT' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Speed HUD & Curves</span>
+                  <span>Speed & Navigation</span>
                 </button>
 
                 <button
@@ -1375,7 +1375,7 @@ export default function App() {
                   }}
                 >
                   <Shield size={18} style={{ color: driverSubView === 'LOGS' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Blackbox Ledger</span>
+                  <span>Trip Safety Log</span>
                 </button>
 
                 <button
@@ -1400,7 +1400,7 @@ export default function App() {
                   }}
                 >
                   <Activity size={18} style={{ color: driverSubView === 'DIAG' ? '#ffffff' : '#9bb09e' }} />
-                  <span>IMU Diagnostics</span>
+                  <span>System Status</span>
                 </button>
               </>
             )}
@@ -1455,7 +1455,7 @@ export default function App() {
                   }}
                 >
                   <Users size={18} style={{ color: passengerSubView === 'SEATS' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Cabin Occupancy</span>
+                  <span>Seat Availability</span>
                 </button>
 
                 <button
@@ -1480,7 +1480,7 @@ export default function App() {
                   }}
                 >
                   <Star size={18} style={{ color: passengerSubView === 'FEEDBACK' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Trip Rating & SOS</span>
+                  <span>Trip Feedback & SOS</span>
                 </button>
               </>
             )}
@@ -1535,7 +1535,7 @@ export default function App() {
                   }}
                 >
                   <MapPin size={18} style={{ color: fleetSubView === 'MAP' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Live GIS Route Map</span>
+                  <span>Live Route Map</span>
                 </button>
 
                 <button
@@ -1560,7 +1560,7 @@ export default function App() {
                   }}
                 >
                   <Key size={18} style={{ color: fleetSubView === 'VERIFY' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Ledger Verifier</span>
+                  <span>Trip Event Log</span>
                 </button>
 
                 <button
@@ -1585,7 +1585,7 @@ export default function App() {
                   }}
                 >
                   <FileText size={18} style={{ color: fleetSubView === 'REPORTS' ? '#ffffff' : '#9bb09e' }} />
-                  <span>Compliance Reports</span>
+                  <span>Safety Reports</span>
                 </button>
               </>
             )}
@@ -2091,9 +2091,9 @@ export default function App() {
                   <UserPlus size={20} />
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800 }}>Provisioning Hub</h3>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800 }}>Account & Vehicle Registration</h3>
                   <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                    Register Commercial Driver, Fleet Bus, or Passenger Profile
+                    Register a driver, fleet vehicle, or passenger profile
                   </p>
                 </div>
               </div>
@@ -2256,7 +2256,7 @@ export default function App() {
                     className="btn btn-primary"
                     style={{ padding: '12px 20px', fontSize: '0.84rem', fontWeight: 700, marginTop: '8px', width: '100%' }}
                   >
-                    {regStatus === 'SUBMITTING' ? 'Registering Driver…' : 'Register & Enter Driver Cockpit'}
+                    {regStatus === 'SUBMITTING' ? 'Registering Driver…' : 'Register & Enter Driver Portal'}
                   </button>
                 </form>
               )}

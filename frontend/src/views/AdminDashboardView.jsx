@@ -236,7 +236,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                   <div style="font-size:11px;line-height:1.4;">
                     <strong style="color:#c05634;">${props.name || 'High Risk Curve'}</strong><br/>
                     <strong>Curve ID:</strong> ${props.curve_id || 'NH44'}<br/>
-                    <strong>Menger Radius (R):</strong> ${props.measured_menger_radius_m?.toFixed(1) || '—'} m<br/>
+                    <strong>Curve Radius:</strong> ${props.measured_menger_radius_m?.toFixed(1) || '—'} m<br/>
                     <strong>Max Safe Speed:</strong> ${props.designed_safe_speed_kmh?.toFixed(0) || '—'} km/h<br/>
                     <strong>Risk Tier:</strong> <span style="color:${props.risk_tier === 'HIGH' ? '#c0392b' : '#c05634'};font-weight:bold;">${props.risk_tier || 'HIGH'}</span>
                   </div>
@@ -1234,9 +1234,9 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <MapPin size={20} style={{ color: 'var(--cvs-accent-terracotta)' }} />
             <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>NH-44 Full Fleet Live Tracking Map</h3>
+              <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>Fleet Live Route Map</h3>
               <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
-                Real-time GPS & Dead-Reckoning positions with mountain curve safety overlays
+                Real-time vehicle GPS positions and road safety overlays
               </p>
             </div>
           </div>
@@ -1290,9 +1290,9 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Database size={20} style={{ color: 'var(--cvs-accent-terracotta)' }} />
               <div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>Cryptographic Hash-Chain Ledger Verifier</h3>
+                <h3 style={{ fontSize: '1rem', fontWeight: 800 }}>Trip Record Verification & Audit</h3>
                 <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>
-                  Tamper-evident verification of blackbox sequential SHA-256 blocks
+                  Verify authenticity and integrity of recorded vehicle trip data
                 </p>
               </div>
             </div>
@@ -1349,13 +1349,13 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
               <div>
                 <p style={{ fontSize: '0.82rem', fontWeight: 800, color: chainVerification.chain_intact ? '#2e7d44' : '#c0392b' }}>
                   {chainVerification.chain_intact
-                    ? '✓ Cryptographic Ledger Intact (Chain Valid)'
-                    : `⚠ Tampering Detected at Sequence #${chainVerification.tampered_seq_no}!`}
+                    ? '✓ All Trip Records Verified (Integrity Confirmed)'
+                    : `⚠ Record Inconsistency Detected at Sequence #${chainVerification.tampered_seq_no}!`}
                 </p>
                 <p style={{ fontSize: '0.7rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
                   {chainVerification.chain_intact
-                    ? `All ${chainVerification.total_records} sequential SHA-256 block hashes verified.`
-                    : 'A stored violation attribute was modified without updating its cryptographic signature.'}
+                    ? `All ${chainVerification.total_records} recorded trip events and safety logs have been verified.`
+                    : 'A stored record attribute was modified without updating its security signature.'}
                 </p>
               </div>
             </div>
@@ -1430,7 +1430,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                    Regulatory Compliance & Statutory Audit Reports
+                    Fleet Safety & Compliance Reports
                   </h3>
                   <span
                     style={{
@@ -1442,11 +1442,11 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                       color: '#2e7d44',
                     }}
                   >
-                    AIS-140 / DPDP 2023
+                    Certified Safety Records
                   </span>
                 </div>
                 <p style={{ fontSize: '0.74rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                  Statutory fleet safety logs, cryptographic audit verification, and privacy compliance trails
+                  Official fleet safety summaries, speed compliance records, and driver logs
                 </p>
               </div>
             </div>
@@ -1455,7 +1455,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
               <button
                 onClick={() => {
                   const rows = [
-                    ['Incident ID', 'Timestamp', 'Vehicle', 'Driver', 'Violation Type', 'Severity', 'Speed Actual', 'Safe Speed', 'Chain Hash', 'Statutory Action'],
+                    ['Incident ID', 'Timestamp', 'Vehicle', 'Driver', 'Violation Type', 'Severity', 'Speed Actual', 'Safe Speed', 'Record Hash', 'Action Taken'],
                     ['INC-001', '2026-10-28 09:14:22', 'JK02-1234', 'Ramesh Kumar', 'OVERSPEED_CURVE', 'ADVISORY', '64.0', '48.0', '7b4f8a9e2d1c3b5a', 'Automated Audio Advisory'],
                     ['INC-002', '2026-10-28 09:45:10', 'JK02-1234', 'Ramesh Kumar', 'DROWSINESS', 'ADVISORY', '52.0', '60.0', 'a9c8e7d6f5b4a3c2', 'Cabin Buzzer Warning'],
                     ['INC-003', '2026-10-28 10:02:44', 'JK01-5678', 'Tariq Ahmed', 'HARSH_CORNERING', 'ADVISORY', '48.0', '35.0', '1e2d3c4b5a6f7e8d', 'Driver Coaching Prompt'],
@@ -1474,7 +1474,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                 style={{ padding: '7px 14px', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: '6px' }}
               >
                 <Download size={14} />
-                <span>Export AIS-140 Report (CSV)</span>
+                <span>Export Safety Report (CSV)</span>
               </button>
 
               <button
@@ -1483,7 +1483,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                 style={{ padding: '7px 14px', fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: '6px' }}
               >
                 <Shield size={14} />
-                <span>Print DPDP Audit Certificate</span>
+                <span>Print Safety Certificate</span>
               </button>
             </div>
           </div>
@@ -1495,7 +1495,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                 <CheckCircle2 size={20} />
               </div>
               <div>
-                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>AIS-140 Corridor Compliance</p>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Route Safety Compliance</p>
                 <p style={{ fontSize: '1.25rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#2e7d44' }}>99.4%</p>
                 <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Target: ≥ 98.0%</p>
               </div>
@@ -1517,7 +1517,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                 <Lock size={20} />
               </div>
               <div>
-                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>DPDP Privacy Compliance</p>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Data Security & Privacy</p>
                 <p style={{ fontSize: '1.1rem', fontWeight: 800, color: '#2e7d44' }}>100% Compliant</p>
                 <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Zero Raw Video Retained</p>
               </div>
@@ -1540,7 +1540,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <FileText size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Statutory Regulatory Violation Logs (Recent Shifts)</h4>
+                <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Recent Safety Incidents & Alerts</h4>
               </div>
               <span style={{ fontSize: '0.7rem', color: 'var(--cvs-text-muted)' }}>Auto-reported to Transport Commission</span>
             </div>
@@ -1555,8 +1555,8 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                     <th style={{ padding: '10px 12px', fontWeight: 700 }}>Commercial Driver</th>
                     <th style={{ padding: '10px 12px', fontWeight: 700 }}>Violation Event</th>
                     <th style={{ padding: '10px 12px', fontWeight: 700 }}>Severity</th>
-                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Cryptographic Hash</th>
-                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Statutory Action</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Record Hash</th>
+                    <th style={{ padding: '10px 12px', fontWeight: 700 }}>Action Taken</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1671,7 +1671,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Lock size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
                 <h3 style={{ fontSize: '0.95rem', fontWeight: 800 }}>
-                  DPDP Act 2023 Encrypted Evidence Access
+                  Incident Evidence Viewer
                 </h3>
               </div>
               <button
@@ -1684,17 +1684,17 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
             </div>
 
             <div style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', marginBottom: '12px' }}>
-              Role Scope: <strong>{activeRole}</strong> • Access logged to statutory compliance trail.
+              Role Scope: <strong>{activeRole}</strong> • Authorized Access Logged.
             </div>
 
             {evidenceLoading ? (
               <div style={{ padding: '30px', textAlign: 'center', color: 'var(--cvs-text-muted)' }}>
                 <RefreshCw size={22} className="animate-spin" style={{ margin: '0 auto 8px' }} />
-                <p>Decrypting volatile memory evidence snapshot…</p>
+                <p>Loading incident snapshot image…</p>
               </div>
             ) : evidenceError ? (
               <div style={{ padding: '12px', borderRadius: '8px', backgroundColor: '#fee2e2', color: '#c0392b', fontSize: '0.74rem' }}>
-                <p style={{ fontWeight: 800 }}>Access Denied under DPDP Act 2023:</p>
+                <p style={{ fontWeight: 800 }}>Access Restricted:</p>
                 <p>{evidenceError}</p>
               </div>
             ) : (
@@ -1722,9 +1722,9 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                   ) : (
                     <div style={{ textAlign: 'center', padding: '16px', color: '#ffffff' }}>
                       <Camera size={28} style={{ margin: '0 auto 6px', opacity: 0.8 }} />
-                      <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>Watermarked Photographic Evidence Frame</p>
+                      <p style={{ fontSize: '0.78rem', fontWeight: 700 }}>Incident Snapshot Image</p>
                       <p style={{ fontSize: '0.64rem', color: 'var(--cvs-sidebar-text-muted)', marginTop: '2px' }}>
-                        Retained strictly under DPDP 2023 statutory mandate
+                        Security verified incident record
                       </p>
                     </div>
                   )}
@@ -1743,7 +1743,7 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                       textAlign: 'center',
                     }}
                   >
-                    CONFIDENTIAL • {evidenceData?.watermark?.compliance_notice || 'DPDP ACT 2023 STATUTORY ACCESS'}
+                    CONFIDENTIAL • AUTHORIZED FLEET ACCESS ONLY
                   </div>
                 </div>
 
@@ -1758,11 +1758,11 @@ export default function AdminDashboardView({ selectedVehicle = 'JK02-1234', init
                   </div>
                   <div>
                     <span style={{ color: 'var(--cvs-text-muted)' }}>Camera Source: </span>
-                    <span style={{ color: '#2e7d44', fontWeight: 700 }}>Bus CAM-01 DMS (AIS-140)</span>
+                    <span style={{ color: '#2e7d44', fontWeight: 700 }}>Vehicle Driver Camera</span>
                   </div>
                   <div>
                     <span style={{ color: 'var(--cvs-text-muted)' }}>Telematics Stream: </span>
-                    <span>Driver Mobile GPS Terminal</span>
+                    <span>Driver Navigation Terminal</span>
                   </div>
                 </div>
               </div>

@@ -465,12 +465,12 @@ export default function PassengerMobileView({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#2e7d44' }} />
           <span style={{ color: 'var(--cvs-text-primary)' }}>
-            <strong>Live Bus Telematics:</strong> GPS position streamed live from Driver Mobile Terminal
+            <strong>Live Trip Status:</strong> Route Active • Real-time GPS tracking
           </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--cvs-text-secondary)', fontSize: '0.68rem' }}>
           <Shield size={13} style={{ color: '#2e7d44' }} />
-          <span>Cabin Occupancy & Safety verified by Vehicle On-Board CCTV Saloon Camera</span>
+          <span>Safe Vehicle Verified • Camera Monitored</span>
         </div>
       </div>
 
@@ -833,7 +833,7 @@ export default function PassengerMobileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Bus size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                  <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Bus Cabin Seating Floorplan</h4>
+                  <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Live Seat Availability</h4>
                 </div>
                 <span style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)' }}>2x2 Configuration</span>
               </div>
@@ -1154,7 +1154,7 @@ export default function PassengerMobileView({
             <div className="cvs-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Star size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                <h4 style={{ fontSize: '0.95rem', fontWeight: 800 }}>Submit Trip & Driver Safety Review</h4>
+                <h4 style={{ fontSize: '0.95rem', fontWeight: 800 }}>Rate Your Trip Experience</h4>
               </div>
 
               <form onSubmit={handleSubmitFeedback} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

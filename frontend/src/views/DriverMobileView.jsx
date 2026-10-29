@@ -1053,7 +1053,7 @@ export default function DriverMobileView({
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <strong style={{ fontSize: '0.8rem', color: 'var(--cvs-text-primary)' }}>
-                    Driver Mobile Telematics Terminal
+                    Driver Assistant & Navigation
                   </strong>
                   <span
                     style={{
@@ -1065,11 +1065,11 @@ export default function DriverMobileView({
                       fontWeight: 700,
                     }}
                   >
-                    ● GPS Corridor Active
+                    ● Navigation Active
                   </span>
                 </div>
                 <p style={{ fontSize: '0.67rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                  Phone functions strictly as live GPS tracking & safe speed HUD. Monitoring is conducted by dedicated on-board bus CCTV cameras.
+                  Live speed guidance, ahead curve alerts, and on-board safety camera monitoring.
                 </p>
               </div>
             </div>
@@ -1089,7 +1089,7 @@ export default function DriverMobileView({
                 }}
               >
                 <Camera size={13} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                <span>Bus OBU: Multi-CCTV Active</span>
+                <span>Safety Cameras Active</span>
               </span>
             </div>
           </div>
@@ -1253,7 +1253,7 @@ export default function DriverMobileView({
           </div>
         </div>
 
-        {/* CARD 2: Bus On-Board Safety Cameras & AI Monitoring (AIS-140 OBU) */}
+        {/* CARD 2: Safety Cameras & Monitoring (AIS-140 OBU) */}
         <div className="cvs-card" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Card Header */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
@@ -1277,7 +1277,7 @@ export default function DriverMobileView({
                   Bus On-Board Safety Cameras & AI Monitoring
                 </h3>
                 <p style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
-                  Vehicle {vehicleReg} • AIS-140 Hardwired OBU Feeds
+                  Vehicle {vehicleReg} • Live Monitoring
                 </p>
               </div>
             </div>
@@ -1298,7 +1298,7 @@ export default function DriverMobileView({
                 }}
               >
                 <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2e7d44' }} />
-                <span>AIS-140 Active</span>
+                <span>System Active</span>
               </span>
             </div>
           </div>
@@ -1334,8 +1334,8 @@ export default function DriverMobileView({
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>CAM-01</span>
-              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>DMS</span>
+              <span>Driver Cam</span>
+              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Cabin</span>
             </button>
 
             <button
@@ -1357,8 +1357,8 @@ export default function DriverMobileView({
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>CAM-02</span>
-              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Road</span>
+              <span>Road View</span>
+              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Ahead</span>
             </button>
 
             <button
@@ -1380,8 +1380,8 @@ export default function DriverMobileView({
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>CAM-03</span>
-              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Saloon</span>
+              <span>Passenger</span>
+              <span style={{ opacity: 0.8, fontSize: '0.62rem' }}>Cabin</span>
             </button>
           </div>
 
@@ -1430,14 +1430,14 @@ export default function DriverMobileView({
                 <span style={{ fontWeight: 800, color: '#f43f5e' }}>REC</span>
                 <span style={{ opacity: 0.6 }}>|</span>
                 <span style={{ fontWeight: 700 }}>
-                  {cctvChannel === 'CAM-01' ? 'CAM-01: CABIN DMS' : cctvChannel === 'CAM-02' ? 'CAM-02: WINDSHIELD' : 'CAM-03: SALOON'}
+                  {cctvChannel === 'CAM-01' ? 'Driver Camera' : cctvChannel === 'CAM-02' ? 'Road View' : 'Passenger Cabin'}
                 </span>
                 <span style={{ opacity: 0.6 }}>|</span>
                 <span>{vehicleReg}</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span>1080p 30fps</span>
-                <span style={{ color: '#4ade80', fontWeight: 700 }}>AIS-140</span>
+                <span style={{ color: '#4ade80', fontWeight: 700 }}>Normal</span>
               </div>
             </div>
 
@@ -1980,7 +1980,7 @@ export default function DriverMobileView({
               }}
             >
               <span>GPS: {(sensorState.lat || 33.08415).toFixed(5)}°N, {(sensorState.lon || 75.32612).toFixed(5)}°E</span>
-              <span>DPDP ACT 2023 SECURE VOLATILE ENCLAVE</span>
+              <span>Secure Stream • Live Enclave</span>
             </div>
           </div>
 
@@ -1988,10 +1988,10 @@ export default function DriverMobileView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                Test AI Violation Scenarios:
+                Quick Test Safety Alerts:
               </span>
               <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>
-                Simulates On-Board Edge Vision
+                Simulate alert detection
               </span>
             </div>
 
@@ -2135,7 +2135,7 @@ export default function DriverMobileView({
                   Driver Alertness Index
                 </p>
                 <p style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
-                  {visionMetrics.isDrowsy ? 'Micro-sleep signs detected' : 'Attentive & Focused (AIS-140 OBU DMS Verified)'}
+                  {visionMetrics.isDrowsy ? 'Micro-sleep signs detected' : 'Driver is focused and attentive.'}
                 </p>
               </div>
             </div>
@@ -2155,7 +2155,7 @@ export default function DriverMobileView({
           {/* Lab Evaluation Mode Toggle (Optional for Examiner Testing) */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid var(--cvs-border-subtle)' }}>
             <span style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
-              Hardware: Bus AIS-140 Hardwired Unit
+              On-board safety cameras active
             </span>
             <button
               type="button"
@@ -2174,7 +2174,7 @@ export default function DriverMobileView({
               }}
             >
               <Sparkles size={11} />
-              {isLabWebcamActive ? 'Disconnect Lab Webcam' : '🧪 Lab Mode: Connect Local Webcam'}
+              {isLabWebcamActive ? 'Disconnect Lab Webcam' : '📷 Connect External Webcam (Optional)'}
             </button>
           </div>
         </div>
@@ -2469,7 +2469,7 @@ export default function DriverMobileView({
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                    Tamper-Evident Blackbox Ledger
+                    Trip Safety Event Log
                   </h3>
                   <span
                     style={{
@@ -2481,11 +2481,11 @@ export default function DriverMobileView({
                       color: '#2e7d44',
                     }}
                   >
-                    SHA-256 Hash Chained
+                    Verified Records
                   </span>
                 </div>
                 <p style={{ fontSize: '0.74rem', color: 'var(--cvs-text-secondary)', marginTop: '2px' }}>
-                  Cryptographic local-first blackbox. Initialized from <code>GENESIS_0000000000000000</code>
+                  Official log of journey events, speed advisories, and safety alerts.
                 </p>
               </div>
             </div>
@@ -2519,9 +2519,9 @@ export default function DriverMobileView({
                 <Database size={20} />
               </div>
               <div>
-                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Total Chained Records</p>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Total Recorded Events</p>
                 <p style={{ fontSize: '1.25rem', fontWeight: 800, fontFamily: 'var(--font-mono)' }}>{blackboxStats.totalRecords || allRecords.length || 0}</p>
-                <p style={{ fontSize: '0.65rem', color: '#2e7d44' }}>Sequential Sequence ID</p>
+                <p style={{ fontSize: '0.65rem', color: '#2e7d44' }}>Event Count</p>
               </div>
             </div>
 
@@ -2530,11 +2530,11 @@ export default function DriverMobileView({
                 <Sparkles size={20} />
               </div>
               <div>
-                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Outbox Queue</p>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Sync Queue</p>
                 <p style={{ fontSize: '1.25rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: blackboxStats.unsyncedCount > 0 ? '#d97706' : '#2e7d44' }}>
                   {blackboxStats.unsyncedCount > 0 ? `${blackboxStats.unsyncedCount} Pending` : 'All Synced'}
                 </p>
-                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Idempotent Delivery</p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Auto-Sync Ready</p>
               </div>
             </div>
 
@@ -2543,9 +2543,9 @@ export default function DriverMobileView({
                 <CheckCircle2 size={20} />
               </div>
               <div>
-                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Chain Integrity</p>
-                <p style={{ fontSize: '1.1rem', fontWeight: 800, color: '#2e7d44' }}>Verified Intact</p>
-                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Zero Tampering Detected</p>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Record Status</p>
+                <p style={{ fontSize: '1.1rem', fontWeight: 800, color: '#2e7d44' }}>Verified</p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>All Records Authentic</p>
               </div>
             </div>
 
@@ -2554,9 +2554,9 @@ export default function DriverMobileView({
                 <Lock size={20} />
               </div>
               <div>
-                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Storage Standard</p>
-                <p style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>AIS-140 / DPDP</p>
-                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Local Encrypted IndexedDB</p>
+                <p style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontWeight: 600 }}>Data Protection</p>
+                <p style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>Secure Enclave</p>
+                <p style={{ fontSize: '0.65rem', color: 'var(--cvs-text-muted)' }}>Encrypted Local Storage</p>
               </div>
             </div>
           </div>
@@ -2566,7 +2566,7 @@ export default function DriverMobileView({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <FileText size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Chained Security Ledger Entries</h4>
+                <h4 style={{ fontSize: '0.92rem', fontWeight: 800 }}>Recent Safety Events</h4>
               </div>
               <button
                 onClick={() => handleInjectDemo('OVERSPEED')}
@@ -2584,14 +2584,14 @@ export default function DriverMobileView({
                   No Safety Violations Recorded in Shift
                 </h4>
                 <p style={{ fontSize: '0.75rem', maxWidth: '420px', margin: '0 auto 14px' }}>
-                  Driving performance is safe and within permitted thresholds. All telemetry is hashed and recorded locally.
+                  Driving performance is safe and within permitted limits.
                 </p>
                 <button
                   onClick={() => handleInjectDemo('OVERSPEED')}
                   className="btn btn-primary"
                   style={{ padding: '7px 16px', fontSize: '0.75rem' }}
                 >
-                  Inject Demo Curve Event to Test Hash Chaining
+                  + Generate Test Event
                 </button>
               </div>
             ) : (
@@ -2707,7 +2707,7 @@ export default function DriverMobileView({
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--cvs-text-primary)' }}>
-                    Hardware IMU & Edge Vision Diagnostics
+                    Vehicle System Diagnostics
                   </h3>
                   <span
                     style={{
@@ -2734,7 +2734,7 @@ export default function DriverMobileView({
               style={{ padding: '8px 16px', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '8px' }}
             >
               <Crosshair size={14} />
-              <span>One-Tap Mount Calibration</span>
+              <span>Calibrate Sensor Mount</span>
             </button>
           </div>
 
@@ -2745,7 +2745,7 @@ export default function DriverMobileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Compass size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>3-Axis Gyroscope Telemetry</h4>
+                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>Vehicle Angular Motion</h4>
                 </div>
                 <span style={{ fontSize: '0.66rem', fontFamily: 'var(--font-mono)', color: 'var(--cvs-text-muted)' }}>
                   ~50 Hz
@@ -2780,7 +2780,7 @@ export default function DriverMobileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Activity size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>3-Axis Linear Accelerometer</h4>
+                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>Vehicle Acceleration</h4>
                 </div>
                 <span style={{ fontSize: '0.66rem', fontFamily: 'var(--font-mono)', color: 'var(--cvs-text-muted)' }}>
                   Gravity-Compensated
@@ -2815,7 +2815,7 @@ export default function DriverMobileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Satellite size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>GPS & Dead-Reckoning (NFR-1)</h4>
+                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>GPS & Location Tracking</h4>
                 </div>
                 <span
                   style={{
@@ -2863,7 +2863,7 @@ export default function DriverMobileView({
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Eye size={18} style={{ color: 'var(--cvs-accent-terracotta)' }} />
-                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>Bus AIS-140 CCTV Vision Enclave</h4>
+                  <h4 style={{ fontSize: '0.88rem', fontWeight: 800 }}>Safety Camera Enclave</h4>
                 </div>
                 <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#2e7d44' }}>
                   Vehicle Edge OBU
@@ -2890,7 +2890,7 @@ export default function DriverMobileView({
                   </p>
                 </div>
                 <div style={{ padding: '8px 10px', borderRadius: '8px', backgroundColor: 'var(--cvs-bg-elevated)' }}>
-                  <span style={{ color: 'var(--cvs-text-muted)' }}>Cabin Occupants:</span>
+                  <span style={{ color: 'var(--cvs-text-muted)' }}>Passenger Count:</span>
                   <p style={{ fontWeight: 800, fontFamily: 'var(--font-mono)' }}>
                     {visionMetrics?.occupancyCount || 18} Persons
                   </p>
