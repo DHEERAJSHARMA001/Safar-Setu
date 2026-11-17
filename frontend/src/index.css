@@ -1,70 +1,55 @@
 @import "tailwindcss";
 
 /* ============================================================================
-   CVS Design System — Root Variables & Global Theme (Aligned with Reference UI)
-   Palette: Forest Pine (#1c2e22), Terracotta (#c05634), Warm Ivory Canvas (#edf1e8),
-            Pure White Cards (#ffffff), Soft Sage Accents (#3d7a53)
+   Safar Setu — Commercial Vehicle Safety System (Clean Dashboard Theme)
+   Palette: Background (#F5F7F4), Primary (#1F4D3A), Accent Button (#1F4D3A),
+            Status Green (#2E7D5B), Status Amber (#D9962B), Status Red (#C0392B)
    ============================================================================ */
 
 :root {
-  /* Canvas & Card Surfaces */
-  --cvs-bg-primary: #edf1e8;
-  --cvs-bg-surface: #ffffff;
-  --cvs-bg-elevated: #f5f7f3;
-  --cvs-bg-glass: rgba(255, 255, 255, 0.95);
+  /* Surfaces */
+  --cvs-bg: #F5F7F4;
+  --cvs-card-bg: #FFFFFF;
+  --cvs-card-hover: #FAFAF9;
+  --cvs-border: #E2E8F0;
+  --cvs-border-subtle: #EDF2F7;
 
-  /* Deep Forest Pine Sidebar */
-  --cvs-sidebar-bg: #1c2e22;
-  --cvs-sidebar-elevated: #243b2c;
-  --cvs-sidebar-active: #c05634;
-  --cvs-sidebar-text: #cbd8cb;
-  --cvs-sidebar-text-muted: #829986;
-
-  /* Typography Colors */
-  --cvs-text-primary: #1b2e22;
-  --cvs-text-secondary: #516454;
-  --cvs-text-muted: #7e9182;
-
-  /* Accents */
-  --cvs-accent-terracotta: #c05634;
-  --cvs-accent-terracotta-hover: #a84729;
-  --cvs-accent-green: #2e7d44;
-  --cvs-accent-amber: #d97706;
-  --cvs-accent-red: #c0392b;
-  --cvs-accent-blue: #3b82f6;
-
-  /* Safety Status Colors */
-  --cvs-safe: #2e7d44;
-  --cvs-advisory: #d97706;
-  --cvs-critical: #c0392b;
-  --cvs-dead-reckoning: #7c3aed;
-
-  /* Sensor Mode Indicators */
-  --cvs-gps-locked: #2e7d44;
-  --cvs-imu-dr: #d97706;
-  --cvs-simulation: #c05634;
-  --cvs-offline: #7e9182;
-
-  /* Borders & Shadows */
-  --cvs-border: #e2e6de;
-  --cvs-border-subtle: #ebefe7;
-  --cvs-shadow-sm: 0 1px 3px rgba(27, 46, 34, 0.05);
-  --cvs-shadow-md: 0 4px 12px rgba(27, 46, 34, 0.08);
-  --cvs-shadow-lg: 0 10px 25px rgba(27, 46, 34, 0.12);
+  /* Brand */
+  --cvs-primary: #1F4D3A;
+  --cvs-primary-hover: #16382a;
+  --cvs-primary-light: #EAF2ED;
+  --cvs-accent: #1F4D3A;
+  --cvs-accent-hover: #16382a;
 
   /* Typography */
-  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --cvs-text-primary: #1A202C;
+  --cvs-text-secondary: #4A5568;
+  --cvs-text-muted: #718096;
 
-  /* Spacing */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
+  /* Status Colors */
+  --cvs-status-green: #2E7D5B;
+  --cvs-status-green-bg: #EAF5F0;
+  --cvs-status-amber: #D9962B;
+  --cvs-status-amber-bg: #FEF8ED;
+  --cvs-status-red: #C0392B;
+  --cvs-status-red-bg: #FDF2F0;
+  --cvs-status-gray: #718096;
+  --cvs-status-gray-bg: #F1F5F9;
+
+  /* Typography Fonts */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+
+  /* Radii & Shadows */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 /* ============================================================================
-   Global Reset & Base Styles
+   Global Reset & Base
    ============================================================================ */
 
 *,
@@ -77,288 +62,285 @@
 
 html {
   font-size: 16px;
-  -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
 }
 
 body {
   font-family: var(--font-sans);
-  background: var(--cvs-bg-primary);
+  background-color: var(--cvs-bg);
   color: var(--cvs-text-primary);
+  font-size: 14px;
   line-height: 1.5;
-  min-height: 100dvh;
+  min-height: 100vh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 #root {
-  min-height: 100dvh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
 /* ============================================================================
-   Card & Panel Utilities
+   Card & Container Styles (Clean White Cards, No Glass / Neon)
    ============================================================================ */
 
-.glass-card,
 .cvs-card {
-  background: var(--cvs-bg-surface);
-  border: 1px solid var(--cvs-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--cvs-shadow-sm);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-.cvs-card:hover {
-  box-shadow: var(--cvs-shadow-md);
-}
-
-.glass-card-sm,
-.cvs-card-sm {
-  background: var(--cvs-bg-surface);
+  background-color: var(--cvs-card-bg);
   border: 1px solid var(--cvs-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--cvs-shadow-sm);
+  box-shadow: var(--shadow-card);
+}
+
+.cvs-card-sm {
+  background-color: var(--cvs-card-bg);
+  border: 1px solid var(--cvs-border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
 }
 
 /* ============================================================================
-   Animations
+   Badge Styles (Always Text + Color, Never Color Alone)
    ============================================================================ */
 
-@keyframes pulse-green {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(46, 125, 68, 0.4); }
-  50% { box-shadow: 0 0 0 6px rgba(46, 125, 68, 0); }
+.cvs-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
-@keyframes pulse-amber {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.4); }
-  50% { box-shadow: 0 0 0 6px rgba(217, 119, 6, 0); }
+.cvs-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
 }
 
-@keyframes pulse-red {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(192, 57, 43, 0.5); }
-  50% { box-shadow: 0 0 0 8px rgba(192, 57, 43, 0); }
+.cvs-badge-green {
+  background-color: var(--cvs-status-green-bg);
+  color: var(--cvs-status-green);
+  border: 1px solid rgba(46, 125, 91, 0.25);
+}
+.cvs-badge-green .cvs-badge-dot {
+  background-color: var(--cvs-status-green);
 }
 
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.cvs-badge-amber {
+  background-color: var(--cvs-status-amber-bg);
+  color: var(--cvs-status-amber);
+  border: 1px solid rgba(217, 150, 43, 0.25);
+}
+.cvs-badge-amber .cvs-badge-dot {
+  background-color: var(--cvs-status-amber);
 }
 
-.animate-fade-in-up {
-  animation: fade-in-up 0.3s ease-out both;
+.cvs-badge-red {
+  background-color: var(--cvs-status-red-bg);
+  color: var(--cvs-status-red);
+  border: 1px solid rgba(192, 57, 43, 0.25);
+}
+.cvs-badge-red .cvs-badge-dot {
+  background-color: var(--cvs-status-red);
 }
 
-.animate-pulse-green {
-  animation: pulse-green 2s ease-in-out infinite;
+.cvs-badge-gray,
+.cvs-badge-blue {
+  background-color: var(--cvs-status-gray-bg);
+  color: var(--cvs-status-gray);
+  border: 1px solid rgba(113, 128, 150, 0.25);
 }
-
-.animate-pulse-amber {
-  animation: pulse-amber 1.5s ease-in-out infinite;
-}
-
-.animate-pulse-red {
-  animation: pulse-red 1s ease-in-out infinite;
+.cvs-badge-gray .cvs-badge-dot,
+.cvs-badge-blue .cvs-badge-dot {
+  background-color: var(--cvs-status-gray);
 }
 
 /* ============================================================================
-   Button System
+   Button Styles (Brand Green for Primary Actions)
    ============================================================================ */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: var(--radius-md);
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
   font-weight: 600;
-  font-size: 0.825rem;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  border: none;
-  transition: all 0.18s ease;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  border: 1px solid transparent;
+  outline: none;
 }
 
-.btn:active {
-  transform: scale(0.98);
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-accent {
+  background-color: var(--cvs-accent);
+  color: #ffffff;
+  border-color: var(--cvs-accent);
+}
+.btn-accent:hover:not(:disabled) {
+  background-color: var(--cvs-accent-hover);
+  border-color: var(--cvs-accent-hover);
 }
 
 .btn-primary {
-  background: var(--cvs-accent-terracotta);
+  background-color: var(--cvs-primary);
   color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgba(192, 86, 52, 0.28);
+  border-color: var(--cvs-primary);
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--cvs-primary-hover);
+  border-color: var(--cvs-primary-hover);
 }
 
-.btn-primary:hover {
-  background: var(--cvs-accent-terracotta-hover);
-  box-shadow: 0 4px 10px rgba(192, 86, 52, 0.38);
+.btn-secondary {
+  background-color: #ffffff;
+  color: var(--cvs-text-primary);
+  border-color: var(--cvs-border);
 }
-
-.btn-danger {
-  background: var(--cvs-accent-red);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(192, 57, 43, 0.3);
-}
-
-.btn-success {
-  background: var(--cvs-accent-green);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(46, 125, 68, 0.3);
+.btn-secondary:hover:not(:disabled) {
+  background-color: #F7FAFC;
+  border-color: #CBD5E0;
 }
 
 .btn-ghost {
-  background: #ffffff;
+  background-color: transparent;
+  color: var(--cvs-text-secondary);
+  border-color: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  background-color: rgba(0, 0, 0, 0.04);
   color: var(--cvs-text-primary);
-  border: 1px solid var(--cvs-border);
-}
-
-.btn-ghost:hover {
-  background: var(--cvs-bg-elevated);
-  border-color: #d5dbd1;
 }
 
 /* ============================================================================
-   Sensor Mode Badges
+   Table Styles
    ============================================================================ */
 
-.sensor-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 100px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.cvs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
 }
 
-.sensor-badge .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.sensor-badge--gps {
-  background: #eaf3ec;
-  color: var(--cvs-safe);
-  border: 1px solid #c7decb;
-}
-.sensor-badge--gps .dot { background: var(--cvs-safe); animation: pulse-green 2s infinite; }
-
-.sensor-badge--dr {
-  background: #fef3c7;
-  color: var(--cvs-advisory);
-  border: 1px solid #fde68a;
-}
-.sensor-badge--dr .dot { background: var(--cvs-advisory); animation: pulse-amber 1.5s infinite; }
-
-.sensor-badge--sim {
-  background: #fcedea;
-  color: var(--cvs-accent-terracotta);
-  border: 1px solid #f9d4cd;
-}
-.sensor-badge--sim .dot { background: var(--cvs-accent-terracotta); }
-
-.sensor-badge--offline {
-  background: #f1f3f0;
+.cvs-table th {
+  padding: 10px 14px;
+  text-align: left;
+  font-weight: 600;
   color: var(--cvs-text-muted);
+  border-bottom: 1px solid var(--cvs-border);
+  background-color: #FAFAF9;
+  white-space: nowrap;
+}
+
+.cvs-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--cvs-border-subtle);
+  color: var(--cvs-text-primary);
+}
+
+.cvs-table tr:hover td {
+  background-color: #FBFBF9;
+}
+
+/* ============================================================================
+   Form Inputs
+   ============================================================================ */
+
+.cvs-input,
+.cvs-select {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--cvs-border);
+  background-color: #ffffff;
+  color: var(--cvs-text-primary);
+  outline: none;
+  transition: border-color 0.15s ease;
 }
-.sensor-badge--offline .dot { background: var(--cvs-text-muted); }
 
-/* ============================================================================
-   Scrollbar Styling
-   ============================================================================ */
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #ccd4c9;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #adb9a9;
+.cvs-input:focus,
+.cvs-select:focus {
+  border-color: var(--cvs-primary);
 }
 
 /* ============================================================================
-   Leaflet Map Warm Theming & Stacking Context Isolation
+   Numeric & ID Font
    ============================================================================ */
 
-.leaflet-container {
-  background: #e8eee4 !important;
-  border-radius: var(--radius-md);
-  font-family: var(--font-sans) !important;
-  isolation: isolate !important;
-  position: relative !important;
-  z-index: 1 !important;
+.font-id,
+.font-mono-num {
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
 }
 
-.leaflet-pane {
-  z-index: 1 !important;
+/* ============================================================================
+   Independent Panel Flashing & Fullscreen Styles (Stage 4 & Alarm Manager)
+   ============================================================================ */
+
+@keyframes borderPulseCritical {
+  0% {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    border-color: #dc2626;
+    box-shadow: 0 0 16px 4px rgba(239, 68, 68, 0.65);
+  }
+  100% {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
 }
 
-.leaflet-tile-pane {
-  z-index: 1 !important;
+@keyframes borderPulseAdvisory {
+  0% {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35);
+  }
+  50% {
+    border-color: #d97706;
+    box-shadow: 0 0 12px 3px rgba(245, 158, 11, 0.55);
+  }
+  100% {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35);
+  }
 }
 
-.leaflet-overlay-pane {
-  z-index: 2 !important;
+.panel-flashing-critical {
+  border: 2px solid #ef4444 !important;
+  animation: borderPulseCritical 0.9s infinite ease-in-out !important;
 }
 
-.leaflet-marker-pane {
-  z-index: 3 !important;
+.panel-flashing-advisory {
+  border: 2px solid #f59e0b !important;
+  animation: borderPulseAdvisory 1.2s infinite ease-in-out !important;
 }
 
-.leaflet-tooltip-pane {
-  z-index: 4 !important;
+/* Fullscreen API container presentation */
+:fullscreen {
+  overflow-y: auto !important;
+  background-color: #ffffff !important;
+  padding: 24px !important;
 }
 
-.leaflet-popup-pane {
-  z-index: 5 !important;
-}
-
-.leaflet-top,
-.leaflet-bottom {
-  z-index: 6 !important;
-}
-
-.leaflet-control-zoom a {
-  background: #ffffff !important;
-  color: var(--cvs-text-primary) !important;
-  border-color: var(--cvs-border) !important;
-}
-
-.leaflet-popup-content-wrapper {
-  background: #ffffff !important;
-  color: var(--cvs-text-primary) !important;
-  border-radius: var(--radius-md) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12) !important;
-  border: 1px solid var(--cvs-border) !important;
-}
-
-.leaflet-popup-tip {
-  background: #ffffff !important;
-}
-
-/* Natural Light Map Tile Filter (Soft Warm Tone) */
-.dark-map-tiles,
-.warm-map-tiles,
-.leaflet-tile-pane img {
-  filter: sepia(0.12) contrast(1.04) brightness(0.98) saturate(0.92) !important;
+:-webkit-full-screen {
+  overflow-y: auto !important;
+  background-color: #ffffff !important;
+  padding: 24px !important;
 }

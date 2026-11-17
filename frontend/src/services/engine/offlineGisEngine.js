@@ -41,7 +41,7 @@ const TILES_API_URL = '/api/gis/cached-tiles';
 // ---------------------------------------------------------------------------
 // Built-in NH44 Fallback Route (if offline on first boot)
 // ---------------------------------------------------------------------------
-// This is a realistic, surveyed polyline along Jammu-Srinagar NH44 featuring
+// This is a realistic, hand-typed prototype polyline along Jammu-Srinagar NH44 featuring
 // straight segments, sharp hairpins (R < 35m), moderate bends, and tunnel segments.
 // The complete route from Udhampur approach through Patnitop to Ramban.
 
@@ -312,10 +312,10 @@ function calculateMengerRadius(p1, p2, p3) {
  * v_safe = 3.6 * sqrt(R * g * (e + f))
  * Friction f is reduced by 15% when sensorMode === "IMU_DEAD_RECKONING"
  */
-function computeSafeCurveSpeed(curveRadius, superelevation = DEFAULT_SUPERELEVATION, sensorMode = 'GPS_LOCKED') {
+function computeSafeCurveSpeed(curveRadius, superelevation = DEFAULT_SUPERELEVATION, sensorMode = 'GPS_LOCKED', frictionF = DEFAULT_FRICTION_F) {
   if (curveRadius >= 1000) return MAX_SAFE_SPEED_KMH;
 
-  let f = DEFAULT_FRICTION_F;
+  let f = frictionF;
   if (sensorMode === 'IMU_DEAD_RECKONING') {
     f *= 0.85; // 15% stricter
   }
@@ -429,75 +429,139 @@ async function getCachedRouteData(region) {
 
 export class OfflineGisEngine {
   constructor() {
-    /** @type {object|null} GeoJSON FeatureCollection */
+    /** @type {object|null} GeoJSON FeatureCollection or OSM Corridor */
     this._routeData = null;
 
-    /** @type {Array<[number,number,number]>} Continuous route polyline [lon, lat, elev] */
+    /** @type {object|null} Raw OSM corridor data loaded from route_corridor.json */
+    this._osmCorridor = null;
+
+    /** @type {Array<{lat: number, lon: number, dist_m: number, radius_m: number}>} */
+    this._osmPoints = [];
+
+    /** @type {Array<[number,number,number]>} Continuous route polyline [lat, lon, elev, radius_m] */
     this._continuousRoute = [];
 
     /** @type {boolean} */
     this._initialized = false;
 
     /** @type {string} */
-    this._dataSource = 'none'; // 'api', 'cache', 'fallback'
+    this._dataSource = 'none'; // 'osm', 'api', 'cache', 'fallback'
+
+    /** @type {string} */
+    this._dataSourceLabel = 'Stored route data (demo)'; // 'Stored route data (demo)' | 'prototype, hand-typed'
+
+    /** @type {number} Superelevation e (assumption, not validated) */
+    this._superelevation = DEFAULT_SUPERELEVATION; // 0.07
+
+    /** @type {number} Side friction factor f (assumption, not validated) */
+    this._frictionF = DEFAULT_FRICTION_F; // 0.15
   }
 
   // ========================================================================
-  // Initialisation — Fetch & Cache
+  // Physics Parameters Configuration (Requirement 4)
   // ========================================================================
 
   /**
-   * Initialize the GIS engine: try API → IndexedDB cache → built-in fallback.
-   * @param {string} region Region identifier for tile fetch
-   * @returns {Promise<{ source: string, featureCount: number }>}
+   * Update superelevation e and side friction f (e.g. from SettingsView)
+   * Formula: v_safe = 3.6 * sqrt(R * g * (e + f))
+   * @param {number} e Superelevation (e.g. 0.07)
+   * @param {number} f Side friction factor (e.g. 0.15)
+   */
+  setPhysicsParameters(e, f) {
+    if (typeof e === 'number' && !isNaN(e) && e > 0) {
+      this._superelevation = e;
+    }
+    if (typeof f === 'number' && !isNaN(f) && f > 0) {
+      this._frictionF = f;
+    }
+  }
+
+  getPhysicsParameters() {
+    return {
+      superelevation: this._superelevation,
+      frictionF: this._frictionF,
+    };
+  }
+
+  /**
+   * Get active data source label: 'OpenStreetMap' or 'prototype, hand-typed'
+   * @returns {string}
+   */
+  getDataSourceLabel() {
+    return this._dataSourceLabel || 'Stored route data (demo)';
+  }
+
+  // ========================================================================
+  // Initialisation — OSM Corridor JSON → Fallback
+  // ========================================================================
+
+  /**
+   * Initialize the GIS engine:
+   * 1) Try loading route_corridor.json (derived from OpenStreetMap)
+   * 2) If unavailable, fallback to built-in prototype polyline labelled "prototype, hand-typed"
+   * @param {string} region Region identifier
+   * @returns {Promise<{ source: string, featureCount: number, routePointCount: number }>}
    */
   async initialize(region = 'jk_nh44') {
-    // 1) Try fetching from backend API
+    // 1) Try loading real OpenStreetMap-derived route corridor JSON
+    let corridor = null;
     try {
-      const response = await fetch(`${TILES_API_URL}?region=${encodeURIComponent(region)}`, {
-        signal: AbortSignal.timeout(5000),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        if (data && data.features && data.features.length > 0) {
-          this._routeData = data;
-          this._dataSource = 'api';
-          // Cache for future offline use
-          await cacheRouteData(region, data);
-          console.info(`[GIS] Loaded ${data.features.length} features from API`);
+      if (typeof fetch === 'function') {
+        const resp = await fetch('/data/route_corridor.json', { signal: AbortSignal.timeout(3000) });
+        if (resp.ok) {
+          corridor = await resp.json();
         }
       }
-    } catch (err) {
-      console.info('[GIS] API fetch unavailable (offline?):', err.message);
-    }
-
-    // 2) Try IndexedDB / localStorage cache
-    if (!this._routeData) {
-      const cached = await getCachedRouteData(region);
-      if (cached && cached.features) {
-        this._routeData = cached;
-        this._dataSource = 'cache';
-        console.info(`[GIS] Loaded ${cached.features.length} features from IndexedDB cache`);
+    } catch (fetchErr) {
+      // In Node.js / test runner environment without HTTP server
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        try {
+          const dynamicImport = new Function('mod', 'return import(mod)');
+          const fs = await dynamicImport('fs');
+          const path = await dynamicImport('path');
+          const candidatePaths = [
+            path.resolve('frontend/public/data/route_corridor.json'),
+            path.resolve('public/data/route_corridor.json'),
+            path.resolve('./data/route_corridor.json'),
+          ];
+          for (const p of candidatePaths) {
+            if (fs.existsSync(p)) {
+              corridor = JSON.parse(fs.readFileSync(p, 'utf8'));
+              break;
+            }
+          }
+        } catch (nodeErr) {
+          // ignore
+        }
       }
     }
 
-    // 3) Built-in NH44 hairpin fallback
-    if (!this._routeData) {
-      this._routeData = FALLBACK_NH44_ROUTE;
-      this._dataSource = 'fallback';
-      // Also cache this for next time
-      await cacheRouteData(region, FALLBACK_NH44_ROUTE);
-      console.info(`[GIS] Using built-in NH44 fallback (${FALLBACK_NH44_ROUTE.features.length} features)`);
+    if (corridor && Array.isArray(corridor.points) && corridor.points.length > 0) {
+      this._osmCorridor = corridor;
+      this._osmPoints = corridor.points;
+      this._continuousRoute = corridor.points.map((p) => [p.lat, p.lon, 0, p.radius_m]);
+      this._dataSource = 'osm';
+      this._dataSourceLabel = 'Stored route data (demo)';
+      this._initialized = true;
+      console.info(`[GIS] Loaded ${corridor.points.length} vertices from OpenStreetMap corridor (route_corridor.json)`);
+      return {
+        source: this._dataSourceLabel,
+        featureCount: corridor.points.length,
+        routePointCount: this._continuousRoute.length,
+      };
     }
 
-    // Build continuous route polyline
+    // 2) Fallback: Built-in prototype polyline (labelled "prototype, hand-typed")
+    this._routeData = FALLBACK_NH44_ROUTE;
+    this._dataSource = 'fallback';
+    this._dataSourceLabel = 'prototype, hand-typed';
     this._buildContinuousRoute();
-
     this._initialized = true;
+    console.warn(`[GIS] route_corridor.json unavailable; using fallback route ("${this._dataSourceLabel}")`);
 
     return {
-      source: this._dataSource,
-      featureCount: this._routeData.features.length,
+      source: this._dataSourceLabel,
+      featureCount: FALLBACK_NH44_ROUTE.features.length,
       routePointCount: this._continuousRoute.length,
     };
   }
@@ -541,7 +605,7 @@ export class OfflineGisEngine {
    * @returns {object} Curve evaluation result
    */
   evaluateUpcomingRoad(lat, lon, speedKmh, heading, sensorMode = 'GPS_LOCKED') {
-    if (!this._initialized || !this._routeData) {
+    if (!this._initialized) {
       return {
         distanceToCurve: null,
         curveRadius: null,
@@ -553,7 +617,244 @@ export class OfflineGisEngine {
         curveId: null,
         curveName: null,
         sensorMode,
+        dataSource: this._dataSourceLabel,
+        dataSourceLabel: this._dataSourceLabel,
         message: 'GIS engine not initialized',
+      };
+    }
+
+    // Branch 1: OpenStreetMap-derived corridor (route_corridor.json)
+    if (this._dataSource === 'osm' && this._osmPoints && this._osmPoints.length > 0) {
+      return this._evaluateOsmCorridor(lat, lon, speedKmh, heading, sensorMode);
+    }
+
+    // Branch 2: Fallback prototype polyline
+    return this._evaluateFallbackRoute(lat, lon, speedKmh, heading, sensorMode);
+  }
+
+  // ========================================================================
+  // OpenStreetMap Corridor Evaluation (route_corridor.json)
+  // ========================================================================
+
+  _evaluateOsmCorridor(lat, lon, speedKmh, heading, sensorMode) {
+    const pts = this._osmPoints;
+    if (!pts || pts.length < 3) {
+      return {
+        distanceToCurve: null,
+        curveRadius: null,
+        curveDirection: 'straight',
+        safeSpeedKmh: MAX_SAFE_SPEED_KMH,
+        actualSpeedKmh: speedKmh,
+        warningDistance: null,
+        stoppingDistanceM: null,
+        gradient: 0,
+        riskLevel: 'SAFE',
+        curveId: null,
+        curveName: null,
+        sensorMode,
+        dataSource: this._dataSourceLabel,
+        dataSourceLabel: this._dataSourceLabel,
+        lookAhead: [],
+        matchedPoint: null,
+        message: 'OSM corridor data empty',
+      };
+    }
+
+    // Step 1: Find nearest vertex (snap)
+    let nearestIdx = 0;
+    let minDist = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = haversineDistance(lat, lon, pts[i].lat, pts[i].lon);
+      if (d < minDist) {
+        minDist = d;
+        nearestIdx = i;
+      }
+    }
+
+    // Step 2: Determine travel direction along corridor using heading
+    let direction = 1;
+    if (heading != null && !isNaN(heading)) {
+      const fwdBearing = nearestIdx < pts.length - 1
+        ? computeBearing(pts[nearestIdx].lat, pts[nearestIdx].lon, pts[nearestIdx + 1].lat, pts[nearestIdx + 1].lon)
+        : 0;
+      const bwdBearing = nearestIdx > 0
+        ? computeBearing(pts[nearestIdx].lat, pts[nearestIdx].lon, pts[nearestIdx - 1].lat, pts[nearestIdx - 1].lon)
+        : fwdBearing;
+
+      const fwdDiff = Math.abs(angleDifference(heading, fwdBearing));
+      const bwdDiff = Math.abs(angleDifference(heading, bwdBearing));
+      if (bwdDiff < fwdDiff && nearestIdx > 0) {
+        direction = -1;
+      }
+    }
+
+    const startDist = pts[nearestIdx].dist_m;
+    const currentPoint = pts[nearestIdx];
+    const currentGradient = currentPoint.gradient != null ? currentPoint.gradient : 0;
+    const currentAltitude = currentPoint.altitude_m != null ? currentPoint.altitude_m : null;
+
+    // Step 3: Build 500 m look-ahead array (next 500 m from matched position)
+    const lookAhead = [];
+    const maxLookAheadDist = 500;
+    for (let step = 1; step <= 55; step++) {
+      const idx = nearestIdx + step * direction;
+      if (idx < 0 || idx >= pts.length) break;
+      const distAhead = Math.abs(pts[idx].dist_m - startDist);
+      if (distAhead > maxLookAheadDist) break;
+
+      const pt = pts[idx];
+      const isTunnel = !!(pt.tags && pt.tags.tunnel && pt.tags.tunnel !== 'no');
+      const isBridge = !!(pt.tags && pt.tags.bridge && pt.tags.bridge !== 'no');
+      const tunnelBridge = isTunnel ? 'tunnel' : isBridge ? 'bridge' : null;
+
+      lookAhead.push({
+        distanceAhead_m: Math.round(distAhead * 10) / 10,
+        radius_m: pt.radius_m,
+        direction: pt.direction || 'straight',
+        gradient: pt.gradient != null ? pt.gradient : 0,
+        altitude_m: pt.altitude_m != null ? pt.altitude_m : null,
+        tunnelBridge,
+        isTunnel,
+        isBridge,
+        lat: pt.lat,
+        lon: pt.lon,
+        curve_start_m: pt.curve_start_m,
+        curve_end_m: pt.curve_end_m,
+        curve_len_m: pt.curve_len_m,
+        tags: pt.tags || {},
+      });
+    }
+
+    // Step 4: Scan 10m to 300m ahead along corridor for sharpest curve
+    let sharpestRadius = MAX_RADIUS_CAP; // 9999
+    let sharpestDist = null;
+    let sharpestIdx = null;
+
+    for (let step = 1; step <= 30; step++) {
+      const idx = nearestIdx + step * direction;
+      if (idx < 0 || idx >= pts.length) break;
+      const distAhead = Math.abs(pts[idx].dist_m - startDist);
+      if (distAhead < 10) continue;
+      if (distAhead > 300) break;
+
+      const r = pts[idx].radius_m;
+      if (r < sharpestRadius) {
+        sharpestRadius = r;
+        sharpestDist = Math.round(distAhead * 10) / 10;
+        sharpestIdx = idx;
+      }
+    }
+
+    const matchedPoint = {
+      lat: currentPoint.lat,
+      lon: currentPoint.lon,
+      dist_m: currentPoint.dist_m,
+      radius_m: currentPoint.radius_m,
+      direction: currentPoint.direction || 'straight',
+      gradient: currentGradient,
+      altitude_m: currentAltitude,
+      tags: currentPoint.tags || {},
+    };
+
+    if (sharpestRadius >= 1000 || sharpestDist == null) {
+      const flatWarningDist = computeWarningDistance(speedKmh, currentGradient);
+      return {
+        distanceToCurve: null,
+        curveRadius: null,
+        curveDirection: 'straight',
+        safeSpeedKmh: MAX_SAFE_SPEED_KMH,
+        actualSpeedKmh: speedKmh,
+        warningDistance: flatWarningDist,
+        stoppingDistanceM: flatWarningDist,
+        gradient: currentGradient,
+        altitude_m: currentAltitude,
+        riskLevel: 'SAFE',
+        curveId: null,
+        curveName: null,
+        sensorMode,
+        dataSource: this._dataSourceLabel,
+        dataSourceLabel: this._dataSourceLabel,
+        matchedPoint,
+        lookAhead,
+        message: 'Clear road ahead (no curves within 300m)',
+      };
+    }
+
+    // Step 5: Calculate safe speed using formula: v_safe = 3.6 * sqrt(R * g * (e + f))
+    const curvePoint = pts[sharpestIdx];
+    const curveGradient = curvePoint.gradient != null ? curvePoint.gradient : currentGradient;
+    const curveDirection = curvePoint.direction || 'straight';
+
+    const safeSpeed = computeSafeCurveSpeed(sharpestRadius, this._superelevation, sensorMode, this._frictionF);
+    // Dynamic stopping distance accounting for road gradient: d_warn = v*t + v² / (2*g*(μ + G))
+    const warningDist = computeWarningDistance(speedKmh, curveGradient);
+    const speedDelta = speedKmh - safeSpeed;
+    const isInsideWarnZone = sharpestDist <= Math.max(warningDist, 50);
+
+    let riskLevel = 'SAFE';
+    if (isInsideWarnZone && speedDelta > 15) {
+      riskLevel = 'CRITICAL';
+    } else if (isInsideWarnZone && speedDelta > 5) {
+      riskLevel = 'ADVISORY';
+    } else if (isInsideWarnZone && speedDelta > 0) {
+      riskLevel = 'ADVISORY';
+    }
+
+    const curveLabel = sharpestRadius <= 35
+      ? 'Hairpin Bend'
+      : 'Mountain Curve';
+
+    return {
+      distanceToCurve: sharpestDist,
+      curveRadius: sharpestRadius,
+      curveDirection,
+      safeSpeedKmh: safeSpeed,
+      actualSpeedKmh: speedKmh,
+      warningDistance: warningDist,
+      stoppingDistanceM: warningDist,
+      gradient: curveGradient,
+      altitude_m: currentAltitude,
+      curveAltitude_m: curvePoint.altitude_m != null ? curvePoint.altitude_m : null,
+      riskLevel,
+      curveId: `OSM-CURVE-${Math.round(sharpestRadius)}M-D${Math.round(sharpestDist)}`,
+      curveName: curveLabel,
+      sensorMode,
+      dataSource: this._dataSourceLabel,
+      dataSourceLabel: this._dataSourceLabel,
+      matchedPoint,
+      lookAhead,
+      message: riskLevel === 'CRITICAL'
+        ? `DANGER: Approaching ${curveDirection.toUpperCase()} ${curveLabel} (R=${Math.round(sharpestRadius)}m) at ${speedKmh.toFixed(0)} km/h — Safe speed: ${safeSpeed} km/h`
+        : riskLevel === 'ADVISORY'
+          ? `WARNING: Reduce speed for ${curveDirection.toUpperCase()} ${curveLabel} (R=${Math.round(sharpestRadius)}m) — Safe: ${safeSpeed} km/h`
+          : `Approaching ${curveDirection} ${curveLabel} at safe speed`,
+    };
+  }
+
+  // ========================================================================
+  // Fallback Route Evaluation (Built-in prototype polyline)
+  // ========================================================================
+
+  _evaluateFallbackRoute(lat, lon, speedKmh, heading, sensorMode) {
+    if (!this._routeData) {
+      return {
+        distanceToCurve: null,
+        curveRadius: null,
+        curveDirection: 'straight',
+        safeSpeedKmh: MAX_SAFE_SPEED_KMH,
+        actualSpeedKmh: speedKmh,
+        warningDistance: null,
+        stoppingDistanceM: null,
+        gradient: 0,
+        riskLevel: 'SAFE',
+        curveId: null,
+        curveName: null,
+        sensorMode,
+        dataSource: this._dataSourceLabel,
+        dataSourceLabel: this._dataSourceLabel,
+        lookAhead: [],
+        matchedPoint: null,
+        message: 'GIS fallback route not loaded',
       };
     }
 
@@ -578,14 +879,20 @@ export class OfflineGisEngine {
       return {
         distanceToCurve: null,
         curveRadius: null,
+        curveDirection: 'straight',
         safeSpeedKmh: MAX_SAFE_SPEED_KMH,
         actualSpeedKmh: speedKmh,
         warningDistance: null,
+        stoppingDistanceM: null,
         gradient: 0,
         riskLevel: 'SAFE',
         curveId: null,
         curveName: null,
         sensorMode,
+        dataSource: this._dataSourceLabel,
+        dataSourceLabel: this._dataSourceLabel,
+        lookAhead: [],
+        matchedPoint: null,
         message: 'No curves within 300m look-ahead',
       };
     }
@@ -607,14 +914,20 @@ export class OfflineGisEngine {
     return {
       distanceToCurve: result.distanceToCurve,
       curveRadius: result.curveRadius,
+      curveDirection: result.curveDirection || 'straight',
       safeSpeedKmh: result.safeSpeedKmh,
       actualSpeedKmh: speedKmh,
       warningDistance: warningDist,
-      gradient: result.gradient,
+      stoppingDistanceM: warningDist,
+      gradient: result.gradient || 0,
       riskLevel,
       curveId: result.curveId || null,
       curveName: result.curveName || null,
       sensorMode,
+      dataSource: this._dataSourceLabel,
+      dataSourceLabel: this._dataSourceLabel,
+      lookAhead: [],
+      matchedPoint: null,
       message: riskLevel === 'CRITICAL'
         ? `DANGER: Approaching ${result.curveName || 'sharp curve'} at ${speedKmh.toFixed(0)} km/h — Safe speed: ${result.safeSpeedKmh} km/h`
         : riskLevel === 'ADVISORY'
@@ -867,6 +1180,14 @@ export class OfflineGisEngine {
    * Compute distance from a point to the nearest route segment (for map-matching QA)
    */
   getSnapDistance(lat, lon) {
+    if (this._osmPoints && this._osmPoints.length > 0) {
+      let minDist = Infinity;
+      for (const point of this._osmPoints) {
+        const d = haversineDistance(lat, lon, point.lat, point.lon);
+        if (d < minDist) minDist = d;
+      }
+      return Math.round(minDist * 10) / 10;
+    }
     if (!this._continuousRoute.length) return null;
     let minDist = Infinity;
     for (const point of this._continuousRoute) {

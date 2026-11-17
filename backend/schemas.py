@@ -76,6 +76,9 @@ class ViolationEventCreate(BaseModel):
     confidence: float = Field(default=1.0, ge=0.0, le=1.0)
     sensor_mode: str = Field(default="GPS_LOCKED")
     evidence_clip_ref: Optional[str] = None
+    snapshot_hash: Optional[str] = None
+    ear: Optional[float] = None
+    mar: Optional[float] = None
     prev_hash: str = Field(..., min_length=16, max_length=64)
     record_hash: str = Field(..., min_length=16, max_length=64)
     seq_no: int = Field(..., ge=1)
@@ -98,6 +101,9 @@ class ViolationEventResponse(BaseModel):
     confidence: float
     sensor_mode: str
     evidence_clip_ref: Optional[str] = None
+    snapshot_hash: Optional[str] = None
+    ear: Optional[float] = None
+    mar: Optional[float] = None
     prev_hash: str
     record_hash: str
     seq_no: int

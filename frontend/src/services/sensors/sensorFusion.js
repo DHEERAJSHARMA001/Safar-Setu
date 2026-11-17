@@ -341,6 +341,12 @@ export class MobileSensorEngine {
     return this._simulator;
   }
 
+  setScriptedOverspeed(enable) {
+    if (this._simulator) {
+      this._simulator.setScriptedOverspeed(enable);
+    }
+  }
+
   // ========================================================================
   // Private — GPS Handling
   // ========================================================================
@@ -593,45 +599,57 @@ export class MobileSensorEngine {
  * { lat, lon, speedKmh, heading, altitude, accelForward, yawRateDegS, label, gpsDrop }
  */
 const NH44_SIMULATION_ROUTE = [
-  // --- Phase 1: Approach from Udhampur side, straight highway ---
-  { lat: 33.0800, lon: 75.3200, speedKmh: 55, heading: 35, altitude: 1850, accelForward: 0.3, yawRateDegS: 0, label: 'NH44 Approach — Straight Highway', gpsDrop: false },
-  { lat: 33.0810, lon: 75.3210, speedKmh: 58, heading: 35, altitude: 1870, accelForward: 0.2, yawRateDegS: 0.5, label: 'Straight — Climbing', gpsDrop: false },
-  { lat: 33.0820, lon: 75.3218, speedKmh: 56, heading: 37, altitude: 1900, accelForward: 0.0, yawRateDegS: 1.0, label: 'Gentle Bend', gpsDrop: false },
-  { lat: 33.0828, lon: 75.3230, speedKmh: 52, heading: 40, altitude: 1935, accelForward: -0.5, yawRateDegS: 1.5, label: 'Pre-curve Deceleration', gpsDrop: false },
+  // --- Phase 1: Approach from Chenani/Kud side, following OSM corridor ---
+  { lat: 33.088820, lon: 75.320033, speedKmh: 32, heading: 141, altitude: 1850, accelForward: 0.2, yawRateDegS: 0, label: 'NH44 Corridor Approach — Chenani Side', gpsDrop: false },
+  { lat: 33.088655, lon: 75.323526, speedKmh: 30, heading: 104, altitude: 1880, accelForward: 0.0, yawRateDegS: 1.0, label: 'Climbing Segment — Steady', gpsDrop: false },
+  { lat: 33.086266, lon: 75.325331, speedKmh: 45, heading: 150, altitude: 1910, accelForward: 0.3, yawRateDegS: 0.5, label: 'Gentle Highway Bend', gpsDrop: false },
+  { lat: 33.083400, lon: 75.326408, speedKmh: 42, heading: 197, altitude: 1940, accelForward: 0.0, yawRateDegS: 0.5, label: 'Mid-Ascent Highway', gpsDrop: false },
+  { lat: 33.080553, lon: 75.325956, speedKmh: 38, heading: 156, altitude: 1970, accelForward: -0.5, yawRateDegS: 1.0, label: 'Pre-curve Deceleration Zone', gpsDrop: false },
 
-  // --- Phase 2: Approaching Patnitop Hairpin 1 (R ≈ 31.8m) — OVERSPEED scenario ---
-  { lat: 33.0835, lon: 75.3245, speedKmh: 50, heading: 42, altitude: 1965, accelForward: -0.3, yawRateDegS: 2.0, label: 'Warning Zone — Hairpin 1 Ahead 200m', gpsDrop: false },
-  { lat: 33.0838, lon: 75.3255, speedKmh: 48, heading: 50, altitude: 1990, accelForward: -0.8, yawRateDegS: 6.0, label: 'OVERSPEED into Hairpin 1 (R=31.8m, safe=27km/h)', gpsDrop: false },
-  { lat: 33.0841, lon: 75.3261, speedKmh: 44, heading: 80, altitude: 2010, accelForward: -1.5, yawRateDegS: 20.0, label: 'Hairpin 1 APEX — Sharp Right (Harsh Lateral G)', gpsDrop: false },
-  { lat: 33.0842, lon: 75.3272, speedKmh: 38, heading: 130, altitude: 2020, accelForward: -1.0, yawRateDegS: 22.0, label: 'Hairpin 1 Mid-Turn (Harsh Lateral G)', gpsDrop: false },
-  { lat: 33.0842, lon: 75.3280, speedKmh: 30, heading: 175, altitude: 2024, accelForward: -0.3, yawRateDegS: 12.0, label: 'Hairpin 1 Exit', gpsDrop: false },
+  // --- Phase 2: Patnitop South Hairpin (OSM Curve #74: R=17.8m, vSafe ≈ 22.3 km/h) ---
+  { lat: 33.078804, lon: 75.326297, speedKmh: 28, heading: 182, altitude: 1990, accelForward: -0.8, yawRateDegS: 2.0, label: 'Warning Zone — Approaching Patnitop Hairpin', gpsDrop: false },
+  { lat: 33.077959, lon: 75.326580, speedKmh: 21, heading: 131, altitude: 2005, accelForward: -0.6, yawRateDegS: 4.0, label: 'Hairpin Entry — Safe Deceleration', gpsDrop: false },
+  { lat: 33.077716, lon: 75.327023, speedKmh: 20, heading: 66, altitude: 2015, accelForward: -0.2, yawRateDegS: 10.0, label: 'Patnitop South Hairpin APEX (R=17.8m)', gpsDrop: false },
+  { lat: 33.078323, lon: 75.326596, speedKmh: 25, heading: 349, altitude: 2020, accelForward: 0.4, yawRateDegS: 4.0, label: 'Hairpin Exit — Controlled Re-acceleration', gpsDrop: false },
 
-  // --- Phase 3: Short straight, then approaching Tunnel (GPS DROPS) ---
-  { lat: 33.0840, lon: 75.3290, speedKmh: 35, heading: 185, altitude: 2020, accelForward: 0.5, yawRateDegS: 1.0, label: 'Post-Hairpin Acceleration', gpsDrop: false },
-  { lat: 33.0835, lon: 75.3295, speedKmh: 42, heading: 190, altitude: 2010, accelForward: 0.3, yawRateDegS: 0.5, label: 'Straight Segment Before Tunnel', gpsDrop: false },
+  // --- Phase 3: Straight sector, approaching Tunnel (GPS drops ahead) ---
+  { lat: 33.079652, lon: 75.326697, speedKmh: 38, heading: 4, altitude: 2020, accelForward: 0.5, yawRateDegS: 0.5, label: 'Straight Sector', gpsDrop: false },
+  { lat: 33.081429, lon: 75.326428, speedKmh: 40, heading: 1, altitude: 2015, accelForward: 0.2, yawRateDegS: 0.5, label: 'Approaching Tunnel Portal', gpsDrop: false },
+  { lat: 33.083053, lon: 75.327066, speedKmh: 36, heading: 54, altitude: 2010, accelForward: 0.0, yawRateDegS: 1.0, label: 'Pre-Tunnel Segment', gpsDrop: false },
 
-  // --- Phase 4: 20-second Tunnel — GPS DROPS, IMU Dead-Reckoning takes over ---
-  { lat: 33.0830, lon: 75.3298, speedKmh: 45, heading: 195, altitude: 2000, accelForward: 0.0, yawRateDegS: 0, label: '🔴 TUNNEL ENTRY — GPS LOST', gpsDrop: true },
-  { lat: 33.0825, lon: 75.3300, speedKmh: 45, heading: 197, altitude: 1990, accelForward: 0.0, yawRateDegS: 0.5, label: 'Tunnel — IMU Dead-Reckoning (5s)', gpsDrop: true },
-  { lat: 33.0820, lon: 75.3301, speedKmh: 44, heading: 200, altitude: 1980, accelForward: -0.2, yawRateDegS: 1.0, label: 'Tunnel — Gentle Curve Inside (10s)', gpsDrop: true },
-  { lat: 33.0815, lon: 75.3300, speedKmh: 44, heading: 205, altitude: 1970, accelForward: 0.0, yawRateDegS: 0.5, label: 'Tunnel — Mid-Point (15s)', gpsDrop: true },
-  { lat: 33.0810, lon: 75.3298, speedKmh: 45, heading: 210, altitude: 1960, accelForward: 0.1, yawRateDegS: 0, label: 'Tunnel — Approaching Exit (20s)', gpsDrop: true },
+  // --- Phase 4: Tunnel Segment — GPS DROPS, IMU Dead-Reckoning takes over ---
+  { lat: 33.084224, lon: 75.327698, speedKmh: 35, heading: 13, altitude: 2000, accelForward: 0.0, yawRateDegS: 0, label: '🔴 TUNNEL ENTRY — GPS LOST', gpsDrop: true },
+  { lat: 33.085522, lon: 75.327786, speedKmh: 34, heading: 42, altitude: 1990, accelForward: -0.2, yawRateDegS: 1.0, label: 'Tunnel — IMU Dead-Reckoning (5s)', gpsDrop: true },
+  { lat: 33.086761, lon: 75.328328, speedKmh: 35, heading: 5, altitude: 1980, accelForward: 0.0, yawRateDegS: 0.5, label: 'Tunnel — Gentle Curve Inside (10s)', gpsDrop: true },
+  { lat: 33.087726, lon: 75.327362, speedKmh: 38, heading: 306, altitude: 1970, accelForward: 0.0, yawRateDegS: 0.5, label: 'Tunnel — Mid-Point (15s)', gpsDrop: true },
+  { lat: 33.088934, lon: 75.326970, speedKmh: 40, heading: 13, altitude: 1960, accelForward: 0.1, yawRateDegS: 0, label: 'Tunnel — Approaching Exit (20s)', gpsDrop: true },
 
   // --- Phase 5: Tunnel Exit — GPS Restored ---
-  { lat: 33.0805, lon: 75.3295, speedKmh: 46, heading: 215, altitude: 1950, accelForward: 0.2, yawRateDegS: -0.5, label: '🟢 TUNNEL EXIT — GPS RESTORED', gpsDrop: false },
-  { lat: 33.0800, lon: 75.3290, speedKmh: 50, heading: 220, altitude: 1940, accelForward: 0.4, yawRateDegS: -1.0, label: 'Post-Tunnel Acceleration', gpsDrop: false },
+  { lat: 33.090170, lon: 75.327266, speedKmh: 38, heading: 56, altitude: 1950, accelForward: 0.0, yawRateDegS: 1.0, label: '🟢 TUNNEL EXIT — GPS RESTORED', gpsDrop: false },
+  { lat: 33.089904, lon: 75.328608, speedKmh: 42, heading: 120, altitude: 1970, accelForward: 0.3, yawRateDegS: -1.0, label: 'Patnitop Meadow Highway', gpsDrop: false },
 
-  // --- Phase 6: Upper Karlah S-Bend (R ≈ 27.5m) — Second sharp curve ---
-  { lat: 33.0855, lon: 75.3280, speedKmh: 52, heading: 230, altitude: 2040, accelForward: -0.5, yawRateDegS: 3.0, label: 'Warning Zone — Karlah S-Bend Ahead', gpsDrop: false },
-  { lat: 33.0860, lon: 75.3290, speedKmh: 46, heading: 260, altitude: 2050, accelForward: -1.2, yawRateDegS: 18.0, label: 'Karlah S-Bend Apex 1 (Harsh Lateral G)', gpsDrop: false },
-  { lat: 33.0865, lon: 75.3300, speedKmh: 40, heading: 310, altitude: 2055, accelForward: -0.8, yawRateDegS: -20.0, label: 'Karlah S-Bend Counter-Turn (Harsh Lateral G)', gpsDrop: false },
-  { lat: 33.0868, lon: 75.3308, speedKmh: 32, heading: 350, altitude: 2060, accelForward: -0.3, yawRateDegS: -10.0, label: 'Karlah S-Bend Exit', gpsDrop: false },
+  // --- Phase 6: Upper Karlah Loop / S-Bend (OSM Curve #83: R=18.1m, vSafe ≈ 22.5 km/h) ---
+  { lat: 33.089275, lon: 75.329976, speedKmh: 35, heading: 93, altitude: 2010, accelForward: -0.5, yawRateDegS: 2.0, label: 'Warning Zone — Karlah Loop Ahead', gpsDrop: false },
+  { lat: 33.088905, lon: 75.330904, speedKmh: 21, heading: 145, altitude: 2030, accelForward: -0.8, yawRateDegS: 4.0, label: 'Karlah Loop Entry — Safe Deceleration', gpsDrop: false },
+  { lat: 33.088755, lon: 75.331145, speedKmh: 20, heading: 60, altitude: 2045, accelForward: -0.2, yawRateDegS: 10.0, label: 'Upper Karlah Loop APEX (R=18.1m)', gpsDrop: false },
+  { lat: 33.089380, lon: 75.330375, speedKmh: 28, heading: 285, altitude: 2050, accelForward: 0.4, yawRateDegS: -6.0, label: 'Karlah Loop Exit — Controlled Bend', gpsDrop: false },
 
-  // --- Phase 7: Final descent, safe corridor ---
-  { lat: 33.0870, lon: 75.3315, speedKmh: 40, heading: 10, altitude: 2055, accelForward: 0.5, yawRateDegS: 1.0, label: 'Post S-Bend — Safe Corridor', gpsDrop: false },
-  { lat: 33.0875, lon: 75.3320, speedKmh: 48, heading: 15, altitude: 2045, accelForward: 0.3, yawRateDegS: 0, label: 'Straight Highway Descent', gpsDrop: false },
-  { lat: 33.0880, lon: 75.3325, speedKmh: 52, heading: 15, altitude: 2030, accelForward: 0.0, yawRateDegS: 0, label: 'Simulation Complete', gpsDrop: false },
+  // --- Phase 7: Descent & finish ---
+  { lat: 33.089628, lon: 75.329722, speedKmh: 38, heading: 315, altitude: 2045, accelForward: 0.5, yawRateDegS: 1.0, label: 'Post Loop — Safe Corridor', gpsDrop: false },
+  { lat: 33.089966, lon: 75.329227, speedKmh: 45, heading: 334, altitude: 2030, accelForward: 0.2, yawRateDegS: 0, label: 'Simulation Complete', gpsDrop: false },
 ];
+
+/**
+ * Scripted overspeed & harsh lateral overrides for demo testing
+ */
+const SCRIPTED_OVERSPEED_OVERRIDES = {
+  5: { speedKmh: 48, yawRateDegS: 6.0, accelForward: -0.8, label: 'OVERSPEED into Hairpin 1' },
+  6: { speedKmh: 46, yawRateDegS: 18.0, accelForward: -1.2, label: 'Hairpin 1 Approach — Sharp Right' },
+  7: { speedKmh: 42, yawRateDegS: 22.0, accelForward: -1.5, label: 'Hairpin 1 APEX (Harsh Lateral G & Overspeed)' },
+  19: { speedKmh: 48, yawRateDegS: 6.0, accelForward: -0.8, label: 'OVERSPEED into Karlah Loop' },
+  20: { speedKmh: 46, yawRateDegS: 18.0, accelForward: -1.2, label: 'Karlah Loop Entry (Harsh Lateral G & Overspeed)' },
+  21: { speedKmh: 40, yawRateDegS: -22.0, accelForward: -1.0, label: 'Karlah Loop APEX (Harsh Lateral G & Overspeed)' },
+};
 
 export class SimulationController {
   /**
@@ -647,6 +665,15 @@ export class SimulationController {
     this._isPaused = false;
     this._elapsedTicks = 0;
     this._listeners = new Map();
+    this._scriptedOverspeed = false;
+  }
+
+  setScriptedOverspeed(enable) {
+    this._scriptedOverspeed = Boolean(enable);
+  }
+
+  get isScriptedOverspeed() {
+    return this._scriptedOverspeed;
   }
 
   get routeLength() {
@@ -746,7 +773,11 @@ export class SimulationController {
   jumpTo(index) {
     if (index >= 0 && index < this._route.length) {
       this._currentIdx = index;
-      this._applyWaypoint(this._route[index]);
+      const rawWp = this._route[index];
+      const wp = (this._scriptedOverspeed && SCRIPTED_OVERSPEED_OVERRIDES[index])
+        ? { ...rawWp, ...SCRIPTED_OVERSPEED_OVERRIDES[index] }
+        : rawWp;
+      this._applyWaypoint(wp);
     }
   }
 
@@ -769,7 +800,11 @@ export class SimulationController {
    */
   getCurrentWaypoint() {
     if (this._currentIdx < this._route.length) {
-      return { ...this._route[this._currentIdx], index: this._currentIdx };
+      const rawWp = this._route[this._currentIdx];
+      const wp = (this._scriptedOverspeed && SCRIPTED_OVERSPEED_OVERRIDES[this._currentIdx])
+        ? { ...rawWp, ...SCRIPTED_OVERSPEED_OVERRIDES[this._currentIdx] }
+        : rawWp;
+      return { ...wp, index: this._currentIdx };
     }
     return null;
   }
@@ -783,7 +818,10 @@ export class SimulationController {
       return;
     }
 
-    const wp = this._route[this._currentIdx];
+    const rawWp = this._route[this._currentIdx];
+    const wp = (this._scriptedOverspeed && SCRIPTED_OVERSPEED_OVERRIDES[this._currentIdx])
+      ? { ...rawWp, ...SCRIPTED_OVERSPEED_OVERRIDES[this._currentIdx] }
+      : rawWp;
     this._applyWaypoint(wp);
 
     // Detect tunnel enter/exit transitions

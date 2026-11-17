@@ -127,7 +127,7 @@ def root_status():
     }
 
 
-@app.get("/api/health", tags=["System"])
+@app.api_route("/api/health", methods=["GET", "HEAD"], tags=["System"])
 def healthcheck(db: Session = Depends(get_db)):
     vehicle_count = db.query(Vehicle).count()
     driver_count = db.query(Driver).count()
@@ -140,6 +140,46 @@ def healthcheck(db: Session = Depends(get_db)):
         "registered_drivers": driver_count,
         "blackbox_events_logged": violation_count,
         "live_dashboard_websockets": len(ws_manager.active_connections),
+    }
+
+
+@app.get("/api/ai/models", tags=["AI Models"])
+def get_ai_models_status():
+    import json
+    from pathlib import Path
+    project_root = Path(__file__).resolve().parent.parent
+    models_dir = project_root / "training_data" / "models"
+    raw_dir = project_root / "training_data" / "raw_videos"
+    results_json = project_root / "backend" / "ml_training" / "results_metrics.json"
+
+    passenger_model = models_dir / "bus_passenger_yolo.pt"
+    driver_model = models_dir / "driver_dms_yolo.pt"
+    mobilenet_model = project_root / "backend" / "ml_training" / "models" / "mobilenetv3_drowsiness.pt"
+
+    eval_data = {}
+    if results_json.exists():
+        try:
+            with open(results_json, "r", encoding="utf-8") as f:
+                eval_data = json.load(f)
+        except Exception:
+            eval_data = {}
+
+    return {
+        "status": "READY",
+        "framework": "PyTorch 2.15 + Ultralytics YOLOv8",
+        "metrics_source": "backend/ml_training/RESULTS.md",
+        "last_updated": eval_data.get("last_updated", "2026-11-14T01:23:55+05:30"),
+        "models": eval_data.get("models", []),
+        "weights_status": {
+            "bus_passenger_yolo": passenger_model.exists(),
+            "driver_dms_yolo": driver_model.exists(),
+            "mobilenetv3_drowsiness": mobilenet_model.exists(),
+        },
+        "training_data_sources": {
+            "bus_cctv_short": (raw_dir / "bus_passenger_cctv_short.mp4").exists(),
+            "school_bus_cctv": (raw_dir / "school_bus_live_monitoring.mp4").exists(),
+            "real_driver_cabin": (project_root / "real_driver_cabin_trip.mp4").exists(),
+        },
     }
 
 

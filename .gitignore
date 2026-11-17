@@ -37,3 +37,37 @@ Thumbs.db
 .env.local
 *.pem
 *.key
+
+# ML Datasets, Models, and Large Artifacts
+*.pt
+*.onnx
+*.tflite
+*.mp4
+backend/ml_training/harsh_driving/data/
+backend/ml_training/harsh_driving/models/
+backend/ml_training/harsh_driving/shashwatwork_data/
+real_world_test/
+backend/ml_training/real_world_test/
+ 
+# More ML data and outputs
+runs/
+training_data/
+backend/ml_training/kaggle_cache/
+backend/ml_training/dataset/
+kaggle.json
+.env.*
+!.env.example
+
+# Keep the small model files the app needs at runtime
+!frontend/public/models/*.tflite
+!frontend/public/models/*.onnx
+
+# Demo video assets
+frontend/public/demo/
+
+# ML evaluation clips and incident labels
+backend/ml_training/clips/
+backend/ml_training/passenger_clips/
+labels.csv
+backend/ml_training/labels.csv
+

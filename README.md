@@ -1,278 +1,207 @@
-# AI-Driven Commercial Vehicle Safety & Violation Detection System
-### Mobile Edge PWA + Cloud Fleet Ecosystem
+# Safar Setu — Commercial Vehicle Safety System
+### Mobile Edge PWA + Fleet Safety Backend
 
-> **Production Edge-AI commercial vehicle safety platform** featuring on-device computer vision, deterministic IMU dead-reckoning, offline GIS Menger curvature safe-speed physics, cryptographic tamper-evident Blackbox ledger, idempotent offline-first sync, and role-based fleet management compliant with India's **Digital Personal Data Protection (DPDP) Act 2023**.
+> **Safar Setu** is an AI-driven commercial vehicle safety prototype platform designed to assist **Bus Owners** (Secondary Users) in monitoring transit safety across commercial bus routes. It features on-device edge AI computer vision, deterministic IMU dead-reckoning, offline GIS Menger curvature safe-speed physics, cryptographic tamper-evident Blackbox ledger, and idempotent offline-first sync.
 
 ---
 
-## 1. System Architecture Overview
+## 1. System Architecture & Patent Roles
 
-The system is engineered as a **5-stage real-time pipeline** designed to operate at sub-500ms latency even in remote, mountain, and GPS-denied corridors (such as the Jammu-Srinagar NH44 Patnitop and Chenani-Nashri tunnels):
+The system is architected around the core patent actors and a deterministic 5-stage real-time edge-to-backend pipeline operating at sub-500ms latency:
+
+* **Primary User (Driver)**: Operating the commercial vehicle terminal on the road, guided by real-time speed vs. safe-speed advisory and edge attentiveness audio/haptic cues.
+* **Secondary User (Bus Owner)**: Monitoring fleet health, live cabin occupancy, driver vigilance, verified tamper-evident Blackbox timelines, and safety audit records from a unified single dashboard.
+* **Tamper-Evident Blackbox**: An immutable cryptographic hash chain ledger (`SHA-256(prev_hash + canonical_json(payload))`) initialized from `GENESIS_0000000000000000`, guaranteeing audit non-repudiation.
 
 ```mermaid
 flowchart LR
-    A["Stage 1: SENSE\nGPS (1-5Hz), IMU (30-60Hz)\nFront/Rear Cameras"] --> B["Stage 2: PERCEIVE\nMediaPipe EAR/MAR/Pose\nIMU Dead-Reckoning"]
+    A["Stage 1: SENSE\nGPS (1-5Hz), IMU (30-60Hz)\nFront & Cabin CCTV Cameras"] --> B["Stage 2: PERCEIVE\nMediaPipe & Edge Vision\nDriver Vigilance & Passenger Count\nIMU Dead-Reckoning"]
     B --> C["Stage 3: DECIDE\nOffline GIS Menger Radius\nSafe-Speed v_safe Physics\nArbitration State Machine"]
-    C --> D["Stage 4: ACT & RECORD\nIn-Cabin Audio/Haptics\nSHA-256 Hash Chain Blackbox\nDPDP Volatile Memory"]
-    D --> E["Stage 5: SYNC & SHOW\nIdempotent Outbox Sync\nLive Leaflet GIS Dashboard\nCryptographic Verifier"]
+    C --> D["Stage 4: ACT & RECORD\nIn-Cabin Alerts\nTamper-Evident Blackbox Ledger\nVolatile Memory Frame Processing"]
+    D --> E["Stage 5: SYNC & SHOW\nIdempotent Outbox Sync\nSafar Setu Bus Owner Dashboard\nUnified Fleet Store"]
 ```
 
-### Monorepo Structure
+---
+
+## 2. Safar Setu Unified Dashboard (6 Core Pages)
+
+In accordance with system design requirements, the interface is consolidated into **one unified dashboard** with **one user type (Bus Owner)**, a shared single source of truth (`fleetStore.js`), clean light styling (`#F5F7F4` background, white cards, `#1F4D3A` primary, `#2E7D5B` status green, `#D9962B` status amber, `#C0392B` status red), and exactly **6 sidebar pages**:
+
+1. **Fleet Overview (Home)**
+   - **4 Unified KPI Cards**: Total Buses (5), Active Now (5), Average Safety Score (93 / 100), Open Alerts (sourced synchronously from `fleetStore`).
+   - **Left Table**: Real-time vehicle list (`Bus`, `Driver`, `Status` badge, `Last seen`, `Safety score`, `View live` action) with instant search filter.
+   - **Right Interactive Map**: Free OpenStreetMap Leaflet corridor map centered on commercial transit corridors (NH-44 Patnitop / Chenani). Clicking any table row dynamically focuses the map marker.
+   - **Action Buttons**: `+ Add bus` modal and `Export report` (CSV).
+
+2. **Live Monitoring**
+   - **Top Control Bar**: Select Bus, Primary User (Driver) badge, Video Source selector (`Webcam`, `Driver In-Cabin Video`, `Bus Saloon Passenger CCTV`, `Forward Road Camera`), and `Start / Stop` control.
+   - **Dynamic Warning Strip**: Appears **strictly while an alert is active** (e.g. Phone Use, Drowsiness, Curve Overspeed).
+   - **3 Equal Live Panels**:
+     1. **DRIVER (CAM-01)**: Driver DMS video stream, face bounding box, status indicator (`Attentive`, `Drowsy`, `Distracted`, `Yawning`), live chips for Eyes (`Open`/`Closed`), Yawn count, Phone (`Clear`/`Active`), and 10s EAR/MAR history strip.
+     2. **CABIN (CAM-03)**: Passenger count (e.g., `22 / 32`), visual occupancy progress bar, seated layout, and dynamic `Overcrowded` alert badge when exceeding certified capacity.
+     3. **ROAD AHEAD (CAM-02)**: Forward windshield stream with road curve geometry overlay, `"Curve ahead: <type>, <distance> m"`, live speed vs safe speed comparison ($v_{\text{actual}}$ vs $v_{\text{safe}}$), and Road Risk badge (`Low`, `Medium`, `High`).
+   - **Recent Safety Events**: Last 5 debounced events displayed in a clean timeline table below the camera panels.
+   - **Collapsible Diagnostics**: Model diagnostics, face detected status, EAR/MAR values, backend in use (MediaPipe / ONNX), and frame FPS.
+
+3. **Events**
+   - **Multi-Criteria Filter Bar**: Instant filtering by Bus, Driver, Infraction Type, Severity (`CRITICAL`, `ADVISORY`), and Time Range.
+   - **Infraction Log Table**: Timestamp, Bus ID (monospaced), Driver, Infraction Type, Status badge, GPS Corridor Location, and `Inspect` action.
+   - **Evidence Slide-Over Drawer**: Displays demo footage evidence snapshot, debounced trigger duration, verified Blackbox hash, and event telemetry.
+   - **Export**: `Export CSV` button for audit records.
+
+4. **Blackbox**
+   - **Vehicle & Trip Selector**: Choose any registered commercial bus and active/historical trip.
+   - **Per-Bus Status Line**: Hardware link status (`Online`/`Offline`), pending outbox sync records count, and last sync timestamp.
+   - **Plain Integrity Verifier**: Single-click `"Verify integrity"` button evaluating consecutive SHA-256 blocks from genesis with plain user-friendly status (*"All records verified — cryptographic chain is intact"* or *"Problem found at record N"*).
+   - **Trip Audit Timeline**: Plain tabular audit ledger (Index, Time, Actual Speed, Safe Speed, Event, Sync status badge).
+   - **Export Options**: `Export CSV` and `Export PDF` buttons for safety audit records.
+
+5. **Drivers**
+   - **Driver Fleet Roster**: Table listing Driver Name, License Number, Assigned Bus, Rolling Safety Score, Safety Grade badge (`Grade A`, `Grade B`, `Grade C`), and Events this month.
+   - **Driver Performance Profile**: Clicking any driver displays their comprehensive profile:
+     - 7-Shift Safety Score Trend line chart powered by Chart.js.
+     - Infraction distribution by category (Drowsiness, Yawning, Distraction, Phone use, Harsh maneuvers).
+     - "How this score is calculated" transparent calculation reference table.
+
+6. **Settings & API**
+   - **(a) Safety & Detection Thresholds**: Configurable parameters with defaults: Eyes-closed duration (1.8s), Yawn limit MAR (0.60), Overspeed warning margin (5 km/h), Harsh braking limit (0.45g), Harsh cornering limit (0.50g), Standard bus capacity (32 passengers).
+   - **(b) Developer API Keys**: Manage gateway API keys for telematics hardware and external systems, with direct link to interactive Swagger documentation (`/docs`).
+   - **(c) System Status**: Status badges for Edge AI models, camera feeds, GPS corridor lock, and Blackbox outbox synchronization.
+   - **(d) Demo & Examiner Controls**: Test controls to simulate specific infractions (harsh braking, harsh cornering, overspeed, impact, SOS), test Blackbox tampering, and reset demo data.
+
+---
+
+## 3. Real vs Simulated vs Planned Capabilities
+
+To maintain full transparency, the system strictly distinguishes between what is measured in real-time from camera/sensor streams, what is simulated/seeded in the prototype demonstration, and what is planned for physical edge deployment:
+
+| Category | Capability / Feature | Status | Implementation Details & Real Benchmarks |
+| :--- | :--- | :--- | :--- |
+| **Real** | **Driver Eye State Classification** | Active | Evaluated live on video/webcam frames via MediaPipe FaceMesh EAR only. |
+| **Real** | **Driver Yawn Detection** | Active | Evaluated live on 468 3D facial landmarks using Mouth Aspect Ratio ($\text{MAR} > 0.60$ threshold over 8 inner/outer lip coordinates). Bypasses Kaggle classifier which collapsed to 43.4% on cropped mouth frames. |
+| **Real** | **Driver Head Pose Distraction** | Active | Real-time 3D facial mesh solve computing Euclidean yaw ($\pm 30^\circ$) and pitch ($\pm 25^\circ$). Flags distraction when driver looks away from the road for $\ge 2.0$ seconds. |
+| **Real** | **Saloon Passenger Detection** | Active | Periodic estimate evaluated on video/webcam frames via MediaPipe EfficientDet-Lite0 (`efficientdet_lite0.tflite`). Benchmark: **2.33 MAE** (Recall 72.5% @ IoU 0.3, 25.0% @ IoU 0.5) on held-out test frames (`ednfumm_7dA`), running at ~1.18 s/frame on CPU. Stabilized via a 2–3s rolling average filter. |
+| **Real** | **Evidence Snapshot & Hash Integrity** | Active | Frame captures saved as watermarked JPEG snapshots. Cryptographic ledger binds SHA-256 of snapshot string (`snapshot_hash`), EAR, and MAR into canonical JSON payload. Tampering with image, EAR, or MAR invalidates chain verification. |
+| **Real** | **Deterministic Scoring Math** | Active | $\text{Score} = \max(0, 100 - (10 \times N_{\text{CRITICAL}}) - (3 \times N_{\text{ADVISORY}}))$. Live client scoring runs synchronously from recorded/simulated events. |
+| **Simulated** | **Corridor GPS Coordinates** | Seeded | Vehicle positions projected along the Patnitop NH-44 mountain highway corridor from `frontend/public/data/route_corridor.json` (10m spaced corridor points). |
+| **Simulated** | **Fleet Vehicles & Shifts** | Seeded | 5 commercial buses (`JK02-1234`, `JK01-5678`, `JK10-7040`, `JK17-2405`, `JK14-9988`) and baseline scores (87, 88, 100, 91, 97). |
+| **Simulated** | **Telematics & Dynamic Maneuvers** | Scripted | Harsh braking ($-0.52g$), harsh cornering ($0.58g$), vehicle rollover impact ($3.2g$), and manual driver SOS beacon triggered via Settings > Demo Controls. |
+| **Simulated** | **Historical Trip Blackbox Ledgers** | Seeded | Pre-generated sequential cryptographic hash chains (TRIP-104, TRIP-103, TRIP-201, etc.) verifying from `GENESIS_0000000000000000`. |
+| **Planned** | **Raspberry Pi 4 / CM4 Edge Hardware** | Planned | Dedicated in-vehicle compute hardware replacing laptop/smartphone browser execution. |
+| **Planned** | **Hardware GPS Receiver (NEO-6M)** | Planned | Physical u-blox GPS module providing 5Hz NMEA pulse-per-second navigation data. |
+| **Planned** | **Hardware 6-DOF IMU (MPU-6050)** | Planned | Direct I2C hardware accelerometer and gyroscope streaming at 60Hz. |
+| **Planned** | **GSM / 4G Cellular Modem (SIM800L / SIM7600)**| Planned | Hardware outbox uplink for real-time cellular telemetry transmission across remote mountain corridors. |
+| **Planned** | **Frame-Based Optical Flow Speed Estimation**| Planned | Monocular visual odometry computed from CAM-02 windshield camera frames when GPS is denied. |
+| **Planned** | **Saloon Seat Load-Cell Sensors** | Planned | Physical pressure mats under passenger seats for exact weight-based overcrowding measurement. |
+| **Planned** | **Crash Automated Emergency SMS Beacon** | Planned | Direct GSM SMS transmission of crash GPS coordinates and blackbox record hash to emergency dispatch upon high-G impact trigger. |
+
+### Offline Model Evaluation (Not used for live alerts)
+
+- **MobileNetV3-Small Eye State Classifier (`mobilenetv3_drowsiness.onnx`)**: Evaluated offline on cropped eye datasets. Achieved **99.54% (215/216)** on the Kaggle test split and **31/32 (96.88%)** on real-world driver photos. In the live web application, this classifier runs strictly as an optional background diagnostic; live drowsiness alerts are driven strictly by geometric MediaPipe EAR thresholds.
+
+---
+
+## 4. Demo Clips Data Breakdown
+
+The demonstration environment includes 3 curated clips illustrating the multi-camera pipeline. The table below specifies exactly what is computed live from the video frames versus what is simulated or sourced from static data:
+
+| Demo Clip | Target View | Computed Live from Video Frames | Simulated or Scripted Context |
+| :--- | :--- | :--- | :--- |
+| **`real_driver_cabin_trip.mp4`** | Driver In-Cabin (CAM-01) | - Face bounding box and 468 3D landmarks.<br>- Eye Aspect Ratio (EAR) and blink tracking.<br>- Mouth Aspect Ratio (MAR) and yawn classification.<br>- Head pose yaw and pitch angles.<br>- In-memory JPEG snapshot capture upon infraction trigger. | - Vehicle speed HUD display (38–44 km/h).<br>- Driver name ("Ramesh Kumar") and Bus registration ("JK02-1234").<br>- GIS road corridor location ("Patnitop Hairpin #5"). |
+| **`ac_coach_seated.mp4`** | Cabin Saloon (CAM-03) | - Person bounding box detections via EfficientDet-Lite0.<br>- 2–3s rolling average smoothed passenger count.<br>- Saloon occupancy percentage against seated capacity.<br>- Motion displacement tracking in central aisle. | - Certified vehicle seating capacity (32 passengers).<br>- Bus route and scheduled service ID.<br>- Vehicle telematics status sync. |
+| **`winding_curves.mp4`** | Road Ahead (CAM-02) | - Live video playback of windshield view. | - Example values that vary with simulated position: curve radius (e.g., $R = 31.8\text{ m}$) from corridor geometry, corridor gradient (e.g., -4.2%) and elevation (e.g., 2,024 m) from DEM.<br>- Safe speed ($v_{\text{safe}} = 3.6\sqrt{R \cdot g \cdot (e + f)}$) physics calculation.<br>- Dynamic braking warning distance ($d_{\text{warn}}$). |
+
+---
+
+## 5. Startup Instructions
+
+> [!NOTE]
+> **Phone Testing over Wi-Fi & Demo Clips**:
+> - Phone testing over Wi-Fi needs `VITE_HTTPS=true` (to allow browser camera and motion sensor APIs over a secure context).
+> - Demo clips are not in git due to file size constraints and must be copied manually into `frontend/public/demo/` (or selected from your computer via "+ Add video from computer...").
+
+### ⚡ One-Click Startup (Windows)
+Double-click **`start.bat`** (or execute `.\start.ps1` in PowerShell). This automatically starts:
+1. **FastAPI Fleet Backend** on `http://127.0.0.1:8000` (API Docs: `http://127.0.0.1:8000/docs`)
+2. **Vite Progressive Web App** on `https://localhost:5173/` (and local Wi-Fi IP for smartphone testing)
+
+To stop all services cleanly, double-click **`stop.bat`** (or execute `.\stop.ps1`).
+
+---
+
+### Manual Startup
+
+#### Step 1: Start Backend Service
+```powershell
+# From project root
+.\.venv\Scripts\Activate.ps1
+cd backend
+python -m uvicorn main:app --port 8000 --host 127.0.0.1
+```
+
+#### Step 2: Start Frontend Application
+```powershell
+# In a new terminal window
+cd frontend
+npm run dev
+```
+Navigate to `https://localhost:5173/` in your browser.
+
+---
+
+## 6. Verification & Test Suite
+
+### Run Automated Backend Verification
+```powershell
+.\.venv\Scripts\pytest.exe backend/tests -v
+```
+Validates:
+1. Menger curvature radius calculation ($R = \frac{a \cdot b \cdot c}{4A}$).
+2. Safe curve speed physics ($v_{\text{safe}} = 3.6\sqrt{R \cdot g \cdot (e + f)}$).
+3. Dynamic braking reaction warning distance ($d_{\text{warn}}$).
+4. SHA-256 Blackbox hash chain non-repudiation from genesis.
+5. Evidence snapshot hashing (`snapshot_hash`), EAR, and MAR tamper detection.
+6. Idempotent Outbox deduplication and offline late-arrival flagging.
+7. Role-authorized evidence access control and audit logging.
+
+---
+
+## 7. Monorepo Organization
 
 ```text
 CVS_Project/
 ├── AGENTS.md                  # Principal Architect engineering standards & math specs
-├── README.md                  # Root documentation, startup guide & evaluator demo script
-├── Docs/                      # Systems Requirement Specifications (SRS) & Patent drafts
-├── backend/                   # Python 3.11+ / FastAPI Cloud Fleet Service
-│   ├── main.py                # FastAPI endpoints, CORS, WebSocket telemetry manager
-│   ├── database.py            # SQLite / PostgreSQL engine & session context managers
-│   ├── models.py              # SQLAlchemy 2.0 ORM typed models (Vehicles, Drivers, Violations, Audits)
+├── README.md                  # Project documentation & architecture overview
+├── Docs/                      # Reference specifications (SRS, Synopsis, Patent drafts)
+├── backend/                   # Python 3.11+ / FastAPI Service
+│   ├── main.py                # FastAPI endpoints & WebSocket fleet broadcast
+│   ├── models.py              # SQLAlchemy 2.0 ORM typed models
 │   ├── schemas.py             # Pydantic v2 strict data schemas
-│   ├── crypto_chain.py        # SHA-256 canonical hash chaining, chain validator, AES evidence encryption
-│   ├── gis_engine.py          # Menger curvature, safe speed physics & NH44 Patnitop GeoJSON
-│   ├── safety_scorer.py       # FR-13 rolling driver safety score engine (0–100 scale)
-│   ├── seed_data.py           # Database seeder & CLI reset tool for baseline fleet & hash chains
-│   ├── requirements.txt       # Backend dependencies (fastapi, uvicorn, sqlalchemy, pydantic, etc.)
-│   └── tests/
-│       └── test_backend.py    # 10 automated test suites (crypto chain, physics, sync, DPDP)
-└── frontend/                  # React 19 / Vite Progressive Web App (PWA)
-    ├── vite.config.js         # 0.0.0.0 host binding, /api & /ws proxy, HTTPS basic-ssl
-    ├── package.json           # Dependencies (@mediapipe/tasks-vision, leaflet, lucide-react, etc.)
-    └── src/
-        ├── App.jsx            # Multi-role module switcher (Driver, Passenger, Admin Dashboard)
-        ├── services/
-        │   ├── sensors/       # GPS, IMU gyroscope/accelerometer, mount calibration & NH44 simulator
-        │   ├── vision/        # MediaPipe FaceLandmarker (EAR/MAR/Pose) & ObjectDetector (Phone/Occupancy)
-        │   ├── engine/        # Offline GIS curve matcher, safe-speed physics & Violation Arbitration
-        │   └── storage/       # IndexedDB Blackbox (SHA-256 Web Crypto Subtle) & Outbox synchronizer
-        └── views/
-            ├── DriverMobileView.jsx     # Speed vs v_safe HUD, Telemetry HUD, In-Cabin Buzzer
-            ├── PassengerMobileView.jsx  # Public safety rating, live seat occupancy, Passenger SOS
-            └── AdminDashboardView.jsx   # Live GIS fleet map, Hash-Chain Verifier, Audited DPDP viewer
+│   ├── crypto_chain.py        # SHA-256 hash chaining & tamper detection
+│   ├── gis_engine.py          # Menger curvature & safe speed physics
+│   ├── safety_scorer.py       # Rolling safety score engine (0–100)
+│   ├── database.py            # SQLite engine & session management
+│   ├── tests/                 # Automated pytest suite (15 tests)
+│   └── ml_training/           # ML datasets, evaluation scripts & RESULTS.md
+└── frontend/                  # React / Vite Progressive Web App
+    ├── src/
+    │   ├── App.jsx            # Single dashboard container & 6-page navigation
+    │   ├── index.css          # Design system & CSS variables
+    │   ├── components/        # Reusable UI components & Demo Checklist modal
+    │   ├── services/
+    │   │   ├── fleetStore.js  # Single source of truth for counts & fleet state
+    │   │   ├── cryptoChain.js # Pure JS SHA-256 hash chain verifier
+    │   │   ├── engine/        # GIS look-ahead, physics, & alarm manager
+    │   │   └── vision/        # MediaPipe FaceLandmarker & EfficientDet pipelines
+    │   └── views/
+    │       ├── FleetOverviewView.jsx   # Page 1: 4 KPIs, Table, OpenStreetMap
+    │       ├── LiveMonitoringView.jsx  # Page 2: Driver, Cabin, Road Ahead
+    │       ├── EventsView.jsx          # Page 3: Audited events & Evidence drawer
+    │       ├── BlackboxView.jsx        # Page 4: Tamper-evident trip timeline & PDF/CSV
+    │       ├── DriversView.jsx         # Page 5: Driver roster & Scorecard profile
+    │       └── SettingsView.jsx        # Page 6: Thresholds, API keys, Demo Controls
+    └── public/
+        ├── data/              # Pre-cached Patnitop NH-44 corridor geometry
+        ├── demo/              # Verified demo clips (driver, passenger, road)
+        └── models/            # MediaPipe tasks & MobileNetV3 ONNX model
 ```
-
----
-
-## 2. Quickstart & Startup Instructions
-
-### ⚡ One-Click Start & Stop (Recommended)
-
-You can launch and stop the full ecosystem with a single click:
-
-* **To Start All Services**:
-  * **Option A**: Double-click **`start.bat`** in File Explorer
-  * **Option B**: In PowerShell run:
-    ```powershell
-    .\start.ps1
-    ```
-  * *Automatically launches FastAPI on port 8000 and Vite PWA on port 5173, displaying local and mobile Wi-Fi URLs.*
-
-* **To Stop All Services**:
-  * **Option A**: Double-click **`stop.bat`** in File Explorer
-  * **Option B**: In PowerShell run:
-    ```powershell
-    .\stop.ps1
-    ```
-  * *Safely frees ports 8000 and 5173 and closes terminal windows.*
-
----
-
-### Manual Startup (Alternative)
-
-### Prerequisites
-- **Python 3.11+** (virtual environment recommended)
-- **Node.js 18+** & **npm**
-- Modern Web Browser (Google Chrome, Microsoft Edge, or Safari)
-
----
-
-### Step 1: Start the Backend Service
-
-1. Open a terminal in the project root:
-   ```bash
-   cd backend
-   ```
-2. Activate your virtual environment:
-   - **Windows (PowerShell)**:
-     ```powershell
-     ..\.venv\Scripts\Activate.ps1
-     ```
-   - **Linux / macOS**:
-     ```bash
-     source ../.venv/bin/activate
-     ```
-3. Install backend dependencies (if not already installed):
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Verify/Re-seed baseline demo data:
-   ```bash
-   python seed_data.py
-   ```
-   *(To reset database to factory demo state at any time, run: `python seed_data.py --reset`)*
-5. Launch the FastAPI server:
-   ```bash
-   uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-
-Backend services will be live at:
-- **API Base**: `http://localhost:8000`
-- **Swagger Documentation**: `http://localhost:8000/docs`
-- **Health Check**: `http://localhost:8000/api/health`
-- **Hash Chain Verifier**: `http://localhost:8000/api/verify/JK02-1234`
-- **WebSocket Telemetry Stream**: `ws://localhost:8000/ws/fleet`
-
----
-
-### Step 2: Start the Mobile PWA Frontend
-
-1. Open a second terminal in the project root:
-   ```bash
-   cd frontend
-   ```
-2. Install frontend dependencies (if not already installed):
-   ```bash
-   npm install
-   ```
-3. Start the Vite development server:
-   ```bash
-   npm run dev
-   ```
-
-Vite will output:
-```text
-  ➜  Local:   https://localhost:5173/
-  ➜  Network: https://<YOUR-LOCAL-IP>:5173/
-```
-
-> [!NOTE]
-> Vite runs with HTTPS enabled via `@vitejs/plugin-basic-ssl`. This is **required** by mobile browsers (Android Chrome and iOS Safari) so that hardware sensor permissions (**Camera**, **Gyroscope**, and **GPS**) can be granted over local Wi-Fi.
-
----
-
-### Step 3: Run Automated Test Suite
-
-To verify backend physics, cryptographic hash chaining, and DPDP compliance:
-```bash
-cd backend
-python -m pytest tests/ -v
-```
-All 10 tests will execute and pass, validating:
-1. Three-point Menger curvature radius calculation ($R = \frac{a \cdot b \cdot c}{4 \cdot A}$).
-2. Safe curve approach speed physics ($v_{\text{safe}} = 3.6 \sqrt{R \cdot g \cdot (e + f)}$).
-3. Dynamic braking reaction warning distance ($d_{\text{warn}}$).
-4. Reduced lateral friction during IMU Dead-Reckoning ($f = 0.1275$).
-5. SHA-256 canonical hash chaining from `GENESIS_0000000000000000`.
-6. Automatic tamper detection identifying broken hash chain links.
-7. Idempotent Outbox deduplication by client UUID.
-8. GPS-denied tunnel delayed-arrival flagging (`arrived_late = True`).
-9. Rolling driver safety score computation (FR-13).
-10. DPDP Act 2023 role-scoped evidence access and cryptographic watermarking.
-
----
-
-## 3. Smartphone Testing Guide (Real GPS, IMU, & Camera)
-
-You can run and test the live PWA on any physical iOS or Android smartphone using either **Method A (Local Wi-Fi)** or **Method B (USB Port Forwarding)**:
-
-### Method A: Over Local Wi-Fi (Quickest Wireless Setup)
-1. Ensure your smartphone and laptop/PC are connected to the **same Wi-Fi network**.
-2. Note the network URL output by Vite in Step 2:
-   ```text
-   https://192.168.x.x:5173/
-   ```
-3. Open **Chrome** (Android) or **Safari** (iOS) on your phone and navigate to `https://192.168.x.x:5173/`.
-4. **Accept Self-Signed Certificate**:
-   - Chrome: Tap **Advanced** $\to$ **Proceed to 192.168.x.x (unsafe)**.
-   - Safari: Tap **Show Details** $\to$ **visit this website** $\to$ confirm passcode/biometrics.
-5. In the Driver View:
-   - Tap **"Start Telemetry"** or **"Calibrate Sensors"** $\to$ tap **Allow** on the browser permission prompts for **Location** (GPS) and **Motion & Orientation** (IMU Gyroscope).
-   - In the Vision panel, tap **"Start Camera"** $\to$ tap **Allow** for Camera access.
-
-### Method B: Over USB Cable via Chrome DevTools (Zero Certificate Prompts)
-1. Connect your Android phone to your PC via USB cable and enable **USB Debugging**.
-2. Open Google Chrome on your PC and navigate to:
-   ```text
-   chrome://inspect/#devices
-   ```
-3. Click **Port Forwarding...** and add the rules:
-   - `5173` $\to$ `localhost:5173`
-   - `8000` $\to$ `localhost:8000`
-4. On your smartphone's Chrome browser, open:
-   ```text
-   http://localhost:5173/
-   ```
-5. Because `localhost` is treated as a secure context, camera and sensor permissions work instantly with zero certificate warnings.
-
-### Method C: Laptop / Desktop Simulator Fallback
-If testing without physical vehicle motion or without a smartphone:
-1. Open `https://localhost:5173/` in your browser.
-2. The Driver view includes a built-in **Interactive NH44 Mountain Route Simulator** that streams pre-recorded high-resolution telemetry across hairpin curves and the Chenani-Nashri tunnel.
-3. The Vision panel includes synthetic scenario buttons (**NORMAL**, **DROWSY**, **DISTRACTED**, **PHONE USE**, **OVERCROWDED**) to trigger the full detection pipeline without a webcam.
-
----
-
-## 4. 4-Minute Evaluator Demo Script & Walkthrough
-
-Follow this step-by-step walkthrough during live evaluations to showcase the entire 5-stage pipeline across all 3 user roles:
-
-| Time | Stage | Action / Demonstration | Expected System Response & Observation |
-|---|---|---|---|
-| **0:00 – 0:45** | **Driver HUD & Safe-Speed Physics (FR-6, FR-7)** | 1. Open the PWA at `https://localhost:5173/` (Driver View).<br>2. Select vehicle `JK02-1234`.<br>3. Under Telemetry Controls, click **"Start NH44 Patnitop Route Simulation"**. | • Speedometer shows real-time speed approaching Patnitop Hairpin Bend 1.<br>• Menger curvature calculates radius $R = 31.8\text{ m}$, generating safe curve speed $v_{\text{safe}} = 26.5\text{ km/h}$.<br>• As speed ($38\text{ km/h}$) exceeds $v_{\text{safe}}$ inside warning distance ($d_{\text{warn}}$), HUD turns amber, warning chime sounds, and speech synthesizer announces: *"Caution: Sharp curve ahead, reduce speed to 27 kilometers per hour."* |
-| **0:45 – 1:30** | **Edge Vision & Distraction Arbitration (FR-4, FR-13a)** | 1. In the Vision Pipeline panel, click **"Start Camera"** (or use synthetic simulation).<br>2. Click **"Drowsy (EAR < 0.20)"** or close eyes for 2 seconds.<br>3. Next, click **"Distracted (Yaw > 30°)"** or **"Phone Use"**. | • Real-time Eye Aspect Ratio (EAR) metric drops below $0.21$.<br>• Violation Arbitration Engine debounces for $1.8\text{ s}$ to prevent false positives.<br>• Dual-tone buzzer chimes, and critical alert activates: *"Drowsiness detected, please focus on the road."*<br>• Outbox queue increments and logs event locally. |
-| **1:30 – 2:15** | **GPS-Denied Dead-Reckoning (FR-8, NFR-1)** | 1. In Route Simulator, click **"Enter Chenani Tunnel (Drop GPS)"**.<br>2. Observe the Telemetry Status Badge and Map. | • Sensor mode immediately flips from `GPS_LOCKED` (green) to `IMU_DEAD_RECKONING` (cyan).<br>• A 30-second bounded grace window countdown starts.<br>• Complementary filter fuses forward acceleration and gyroscope yaw rate ($\omega_z$) to track position through the tunnel.<br>• Safe-speed friction limit $f$ automatically reduces by 15% ($f = 0.1275$) to account for dead-reckoning uncertainty.<br>• Violations occurring inside the tunnel are tagged with `sensor_mode: "IMU_DEAD_RECKONING"`. |
-| **2:15 – 3:00** | **Cryptographic Blackbox & Tamper Verifier (FR-11)** | 1. Switch to the **Fleet Operations Center & RTO Dashboard** (`ADMIN` tab).<br>2. Select vehicle `JK02-1234` and view the **Cryptographic Hash-Chain Ledger**.<br>3. Click **"Verify Hash Chain"**.<br>4. Now click **"Simulate Illegal Database Tamper"** to modify a record speed.<br>5. Click **"Verify Hash Chain"** again. | • Pristine verification displays **"CHAIN INTACT: 100% Valid"** with green hash badges connecting `GENESIS` $\to$ Block 1 $\to$ Block 2 $\to$ Block 3.<br>• After tamper simulation, the verifier instantly isolates the tampered row in bright red:<br>  `[TAMPER DETECTED at Block #2]: Recomputed hash does not match stored hash!`<br>• Demonstrates non-repudiation for regulatory enforcement. |
-| **3:00 – 3:30** | **DPDP Act 2023 Audited Evidence Access (NFR-4)** | 1. In the Violation Feed on the Admin Dashboard, locate a confirmed violation.<br>2. Select Role as `TRANSPORT_AUTHORITY` and click **"View Evidence Snapshot"**.<br>3. Inspect the rendered evidence dialog and the bottom **Audit Log** table. | • Server decrypts evidence snapshot strictly in volatile memory.<br>• Evidence image displays a dynamic cryptographic watermark overlay with inspector ID, purpose, and timestamp.<br>• An immutable record is created in `AuditLog` table documenting who viewed the evidence, their role, and statutory reason. |
-| **3:30 – 4:00** | **Passenger Safety Module & Crowdsourced SOS (SRS §10.2)** | 1. Switch to the **Passenger View** (`PASSENGER` tab).<br>2. Observe the Public Route Safety Rating ($92.5/100$) and live occupancy indicator.<br>3. Click **"Submit Feedback"** or press the **"Emergency Passenger SOS"** button. | • Passenger sees live bus tracking and safety compliance score.<br>• SOS triggers an instant high-priority red banner on the Admin Operations Dashboard via WebSocket broadcast (`ws://localhost:8000/ws/fleet`). |
-
----
-
-## 5. Key API Reference & Verification Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/health` | System health status, database connection, registered fleet statistics |
-| `GET` | `/api/verify/{registration}` | Validates sequential SHA-256 cryptographic Blackbox hash chain |
-| `POST` | `/api/demo/tamper/{event_id}` | Deliberately modifies a stored record to demonstrate tamper detection |
-| `POST` | `/api/sync/outbox` | Idempotent Outbox batch ingestion from mobile IndexedDB Blackbox |
-| `POST` | `/api/telemetry/heartbeat` | Live vehicle GPS/IMU stream + WebSocket fleet broadcast |
-| `GET` | `/api/evidence/{event_id}` | DPDP Act 2023 role-scoped decrypted evidence with dynamic watermark |
-| `GET` | `/api/gis/cached-tiles` | Offline road GeoJSON geometry (NH44 Patnitop hairpin curve segments) |
-| `POST` | `/api/gis/evaluate` | Lookahead Menger curvature and safe-speed curve evaluator |
-| `GET` | `/api/vehicles` | All fleet vehicles, live coordinates, and sensor modes |
-| `GET` | `/api/drivers` | Registered commercial drivers and rolling safety scores |
-| `POST` | `/api/feedback` | Passenger trip ratings, crowdsourced comments, and SOS alerts |
-| `GET` | `/api/audit-logs` | Regulatory compliance access logs for all evidence reviews |
-| `POST` | `/api/demo/reset` | Resets demo vehicles and baseline hash chains to pristine state |
-| `WS` | `/ws/fleet` | Real-time bidirectional WebSocket stream for operations center |
-
----
-
-## 6. Mathematical Formulas & Standards Reference
-
-1. **Menger Curvature Radius (IRC:73 Mountain Highways)**:
-   $$R = \frac{a \cdot b \cdot c}{4 \cdot A}$$
-   where $a, b, c$ are Euclidean segment lengths between three consecutive road vertices projected in local meters, and $A$ is the triangle area computed via 2D cross-product.
-
-2. **Maximum Safe Curve Approach Speed**:
-   $$v_{\text{safe}} = 3.6 \cdot \sqrt{R \cdot g \cdot (e + f)} \quad (\text{km/h})$$
-   with gravitational acceleration $g = 9.81\text{ m/s}^2$, highway superelevation $e = 0.07$, and conservative lateral friction factor $f = 0.15$ (automatically derated to $f = 0.1275$ during dead-reckoning).
-
-3. **Advance Warning Distance**:
-   $$d_{\text{warn}} = (v_{\text{m/s}} \cdot t_{\text{reaction}}) + \frac{v_{\text{m/s}}^2}{2 \cdot g \cdot (\mu \pm \text{gradient})}$$
-   with driver reaction time $t_{\text{reaction}} = 2.0\text{ s}$ and road braking coefficient $\mu = 0.35$.
-
-4. **Cryptographic Blackbox Hash Chaining (FR-11)**:
-   $$\text{record\_hash}_i = \text{SHA256}\Big(\text{prev\_hash}_i + \text{canonical\_json}(\text{payload}_i)\Big)$$
-   where $\text{prev\_hash}_1 = \text{"GENESIS\_0000000000000000"}$. Any bitwise alteration of past records invalidates all subsequent hashes in the ledger.
-
-5. **Complementary Sensor Fusion (GPS-Locked Mode)**:
-   $$\theta_t = 0.96 \cdot (\theta_{t-1} + \omega_z \cdot \Delta t) + 0.04 \cdot \theta_{\text{GPS}}$$
-
----
-
-## 7. License & Compliance
-Built in strict conformance with:
-- **Ministry of Road Transport and Highways (MoRTH) / IRC:73 Standards** for mountain highway curve geometry.
-- **Digital Personal Data Protection (DPDP) Act 2023 (India)** for volatile edge vision inference, audited evidence retrieval, and encrypted record archival.

@@ -17,17 +17,45 @@ GENESIS_HASH = "GENESIS_0000000000000000"
 DEFAULT_AES_KEY = os.getenv("EVIDENCE_MASTER_KEY", "CVS_BLACKBOX_SECURE_KEY_2026_XYZ")
 
 
+def compute_snapshot_hash(snapshot: Optional[str]) -> str:
+    """Computes deterministic SHA-256 hex digest of an evidence snapshot image data URL or string."""
+    if not snapshot or not isinstance(snapshot, str):
+        return "NONE"
+    return hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+
+
 def canonicalize_payload(payload: Dict[str, Any]) -> str:
     """
     Serializes a dictionary into a deterministic, canonical JSON string.
     - Keys are sorted alphabetically.
     - Compact separators (no extra whitespace).
     - Floating point numbers and datetimes are normalized.
+    - Explicitly binds snapshot_hash (SHA-256 of snapshot), EAR, and MAR.
     """
     normalized: Dict[str, Any] = {}
     for k, v in payload.items():
         # Exclude hash chain and audit fields from the content hash payload
-        if k in ("prev_hash", "record_hash", "evidence_clip_ref", "timestamp_server", "arrived_late"):
+        if k in (
+            "prev_hash",
+            "record_hash",
+            "prevHash",
+            "hash",
+            "evidence_clip_ref",
+            "evidenceSnapshot",
+            "evidence_snapshot",
+            "timestamp_server",
+            "arrived_late",
+            "bus",
+            "driver",
+            "location",
+            "details",
+            "status",
+            "time",
+            "created_at",
+            "synced",
+            "synced_at",
+            "payload_details",
+        ):
             continue
 
         if isinstance(v, datetime):
@@ -36,6 +64,33 @@ def canonicalize_payload(payload: Dict[str, Any]) -> str:
             normalized[k] = round(v, 4)
         else:
             normalized[k] = v
+
+    # Bind EAR and MAR to payload (null if absent or not measured)
+    if "ear" in payload:
+        ear_val = payload["ear"]
+        normalized["ear"] = round(float(ear_val), 4) if (isinstance(ear_val, (int, float)) and ear_val is not None) else None
+    elif "ear" not in normalized:
+        normalized["ear"] = None
+
+    if "mar" in payload:
+        mar_val = payload["mar"]
+        normalized["mar"] = round(float(mar_val), 4) if (isinstance(mar_val, (int, float)) and mar_val is not None) else None
+    elif "mar" not in normalized:
+        normalized["mar"] = None
+
+    # Bind snapshot_hash derived from evidence snapshot (or explicit snapshot_hash)
+    raw_snap = (
+        payload.get("evidenceSnapshot")
+        or payload.get("evidence_snapshot")
+        or payload.get("evidence_clip_ref")
+        or payload.get("snapshot")
+    )
+    if raw_snap and isinstance(raw_snap, str):
+        normalized["snapshot_hash"] = compute_snapshot_hash(raw_snap)
+    elif payload.get("snapshot_hash"):
+        normalized["snapshot_hash"] = str(payload["snapshot_hash"])
+    else:
+        normalized["snapshot_hash"] = "NONE"
 
     return json.dumps(normalized, sort_keys=True, separators=(",", ":"))
 
@@ -55,6 +110,13 @@ def extract_event_payload(event: Any) -> Dict[str, Any]:
     Extracts deterministic fields from a model instance or dict.
     """
     if isinstance(event, dict):
+        snap = (
+            event.get("evidence_snapshot")
+            or event.get("evidenceSnapshot")
+            or event.get("evidence_clip_ref")
+            or event.get("snapshot")
+        )
+        snap_hash = compute_snapshot_hash(snap) if snap else (event.get("snapshot_hash") or "NONE")
         return {
             "id": str(event.get("id")),
             "violation_type": str(event.get("violation_type")),
@@ -68,8 +130,13 @@ def extract_event_payload(event: Any) -> Dict[str, Any]:
             "confidence": float(event.get("confidence", 1.0)),
             "sensor_mode": str(event.get("sensor_mode", "GPS_LOCKED")),
             "seq_no": int(event.get("seq_no", 1)),
+            "ear": float(event.get("ear")) if event.get("ear") is not None else None,
+            "mar": float(event.get("mar")) if event.get("mar") is not None else None,
+            "snapshot_hash": snap_hash,
         }
 
+    snap = getattr(event, "evidence_snapshot", None) or getattr(event, "evidence_clip_ref", None)
+    snap_hash = compute_snapshot_hash(snap) if snap else (getattr(event, "snapshot_hash", None) or "NONE")
     return {
         "id": str(event.id),
         "violation_type": str(event.violation_type),
@@ -83,6 +150,9 @@ def extract_event_payload(event: Any) -> Dict[str, Any]:
         "confidence": float(event.confidence),
         "sensor_mode": str(event.sensor_mode),
         "seq_no": int(event.seq_no),
+        "ear": float(event.ear) if hasattr(event, "ear") and event.ear is not None else None,
+        "mar": float(event.mar) if hasattr(event, "mar") and event.mar is not None else None,
+        "snapshot_hash": snap_hash,
     }
 
 

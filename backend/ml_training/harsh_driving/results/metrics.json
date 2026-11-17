@@ -1,0 +1,107 @@
+{
+  "timestamp": "2026-11-14T19:15:20.980505",
+  "dataset_source": "saboorahmad47/harsh-driving-dataset",
+  "dataset_cross": "shashwatwork/driving-behavior-dataset",
+  "license": "Kaggle license field: [{'name': 'other'}]. Source code & terms: https://github.com/Saboor47/HDDS",
+  "sampling_rate_hz": 21.84,
+  "total_runs": 54,
+  "run_split": {
+    "train": 36,
+    "val": 9,
+    "test": 9
+  },
+  "window_split": {
+    "train": 951,
+    "val": 212,
+    "test": 256
+  },
+  "class_counts_train": {
+    "normal": 663,
+    "acceleration": 87,
+    "braking": 29,
+    "left_turn": 83,
+    "right_turn": 89
+  },
+  "class_counts_test": {
+    "normal": 185,
+    "acceleration": 18,
+    "braking": 5,
+    "left_turn": 30,
+    "right_turn": 18
+  },
+  "gradient_boosting": {
+    "val_acc": 0.6698113207547169,
+    "test_acc": 0.7578125,
+    "macro_f1": 0.5194725642194863,
+    "per_class": {
+      "normal": {
+        "precision": 0.8267326732673267,
+        "recall": 0.9027027027027027,
+        "f1": 0.8630490956072352,
+        "support": 185
+      },
+      "acceleration": {
+        "precision": 0.125,
+        "recall": 0.1111111111111111,
+        "f1": 0.11764705882352941,
+        "support": 18
+      },
+      "braking": {
+        "precision": 0.42857142857142855,
+        "recall": 0.6,
+        "f1": 0.5,
+        "support": 5
+      },
+      "left_turn": {
+        "precision": 0.9,
+        "recall": 0.3,
+        "f1": 0.45,
+        "support": 30
+      },
+      "right_turn": {
+        "precision": 0.6190476190476191,
+        "recall": 0.7222222222222222,
+        "f1": 0.6666666666666666,
+        "support": 18
+      }
+    },
+    "cross_acc": 0.061224489795918366
+  },
+  "cnn_1d": {
+    "test_acc": 0.7421875,
+    "macro_f1": 0.472444102626855,
+    "per_class": {
+      "normal": {
+        "precision": 0.812807881773399,
+        "recall": 0.8918918918918919,
+        "f1": 0.8505154639175257,
+        "support": 185
+      },
+      "acceleration": {
+        "precision": 0.1,
+        "recall": 0.05555555555555555,
+        "f1": 0.07142857142857142,
+        "support": 18
+      },
+      "braking": {
+        "precision": 0.21428571428571427,
+        "recall": 0.6,
+        "f1": 0.3157894736842105,
+        "support": 5
+      },
+      "left_turn": {
+        "precision": 0.6923076923076923,
+        "recall": 0.3,
+        "f1": 0.4186046511627907,
+        "support": 30
+      },
+      "right_turn": {
+        "precision": 0.75,
+        "recall": 0.6666666666666666,
+        "f1": 0.7058823529411765,
+        "support": 18
+      }
+    },
+    "cross_acc": 0.22448979591836735
+  }
+}

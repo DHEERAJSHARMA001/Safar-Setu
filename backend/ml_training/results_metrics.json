@@ -1,0 +1,202 @@
+{
+  "last_updated": "2026-11-15T05:15:00+05:30",
+  "models": [
+    {
+      "id": "mobilenetv3_drowsiness",
+      "name": "mobilenetv3_drowsiness.pt",
+      "architecture": "MobileNetV3-Small (Transfer Learning)",
+      "task": "Eye State & Yawning Classification (DMS)",
+      "dataset": "Kaggle Drowsiness Dataset (dheerajperumandla/drowsiness-dataset)",
+      "dataset_split": {
+        "train": 2036,
+        "val": 432,
+        "test": 432,
+        "train_pct": 70.2,
+        "val_pct": 14.9,
+        "test_pct": 14.9,
+        "total_images": 2900
+      },
+      "classes": ["Closed", "Open", "no_yawn", "yawn"],
+      "test_metrics": {
+        "accuracy": 0.9815,
+        "macro_precision": 0.9820,
+        "macro_recall": 0.9815,
+        "macro_f1": 0.9815,
+        "per_class": {
+          "Closed": {"precision": 1.0000, "recall": 0.9907, "f1": 0.9953, "support": 108},
+          "Open": {"precision": 0.9908, "recall": 1.0000, "f1": 0.9954, "support": 108},
+          "no_yawn": {"precision": 0.9903, "recall": 0.9444, "f1": 0.9668, "support": 108},
+          "yawn": {"precision": 0.9469, "recall": 0.9907, "f1": 0.9683, "support": 108}
+        },
+        "confusion_matrix": [
+          [107, 1, 0, 0],
+          [0, 108, 0, 0],
+          [0, 0, 102, 6],
+          [0, 0, 1, 107]
+        ]
+      },
+      "badge_label": "Eye state: MobileNetV3, Yawn: MediaPipe MAR",
+      "badge_class": "cvs-badge-amber",
+      "detail_text": "Eye state: MobileNetV3, 99.5% (215/216) on a random Kaggle split (video-frame leakage likely); 31/32 on our real-world test (2 subjects, 32 photos).\n\nYawn: the Kaggle-trained model did not transfer to live mouth crops (43.4%, 92/212), so yawn detection uses MediaPipe MAR. A mouth-crop model with a subject-level split is planned.",
+      "status": "Production (Eye State Only; Yawn via MediaPipe MAR)"
+    },
+    {
+      "id": "bus_passenger_yolo",
+      "name": "bus_passenger_yolo.pt",
+      "architecture": "Ultralytics YOLOv8 Nano (yolov8n)",
+      "task": "Saloon Passenger Counting & Overcrowding Detection",
+      "dataset": "Commercial Vehicle Passenger CCTV (Video-Wise)",
+      "dataset_split": {
+        "train_source": "DIaw-uO0Iyg + pnw6guavHwE",
+        "test_source": "ednfumm_7dA (12 hand-labelled frames, 40 standing passengers)",
+        "total_frames": 340
+      },
+      "classes": ["passenger_seated", "passenger_standing"],
+      "test_metrics": {
+        "recall_iou_0_5": 0.5500,
+        "recall_iou_0_3": 0.8250,
+        "precision_iou_0_5": 0.2157,
+        "precision_iou_0_3": 0.3235,
+        "counting_mae": 5.17
+      },
+      "badge_label": "Prototype",
+      "badge_class": "cvs-badge-amber",
+      "detail_text": "Prototype (conf 0.25: recall 55.0% @0.5, 82.5% @0.3, counting error 5.17 people/frame)",
+      "status": "Prototype"
+    },
+    {
+      "id": "bus_passenger_yolo_finetuned",
+      "name": "yolov8n_passenger_finetuned.pt",
+      "architecture": "Ultralytics YOLOv8 Nano (2-Class Head)",
+      "task": "Saloon Passenger Counting & Overcrowding Detection",
+      "dataset": "Commercial Vehicle Passenger CCTV (Video-Wise)",
+      "dataset_split": {
+        "train_frames": 66,
+        "train_source": "DIaw-uO0Iyg (449 boxes: 369 seated, 80 standing)",
+        "val_frames": 18,
+        "val_source": "pnw6guavHwE (115 boxes: 84 seated, 31 standing)",
+        "test_frames": 12,
+        "test_source": "ednfumm_7dA (40 boxes: 0 seated, 40 standing)",
+        "note": "Train = 66 frames of one bus, val = 18 frames of one video, test = 12 frames of one different scene (close-up, standing only); results indicative."
+      },
+      "classes": ["person_seated", "person_standing"],
+      "val_metrics_3seeds": {
+        "map50_mean": 0.0961,
+        "map50_std": 0.0298,
+        "precision_mean": 0.2986,
+        "precision_std": 0.2300,
+        "recall_mean": 0.2336,
+        "recall_std": 0.1568,
+        "seated_map50_mean": 0.0594,
+        "standing_map50_mean": 0.1327,
+        "val_counting_mae_mean": 9.78,
+        "val_counting_mae_std": 6.41,
+        "best_seed": 999,
+        "best_seed_val_map50": 0.1196
+      },
+      "test_metrics_single_class_person": {
+        "iou_0_5": {
+          "precision": 0.1471,
+          "recall": 0.2500,
+          "f1": 0.1852
+        },
+        "iou_0_3": {
+          "precision": 0.3088,
+          "recall": 0.5250,
+          "f1": 0.3889
+        },
+        "counting_mae": 3.00,
+        "signed_mean_error": 2.33
+      },
+      "badge_label": "Experimental - did not beat zero-shot",
+      "badge_class": "",
+      "badge_style": {"backgroundColor": "#F1F5F9", "color": "#64748B", "border": "1px solid #CBD5E1"},
+      "detail_text": "Fine-tuning YOLOv8n on 66 frames of one bus did not improve over zero-shot detection on the held-out test source (counting error 3.00 vs 1.08 people/frame) and was unstable across seeds.",
+      "status": "Experimental - did not beat zero-shot"
+    },
+    {
+      "id": "driver_dms_yolo",
+      "name": "driver_dms_yolo.pt",
+      "architecture": "Ultralytics YOLOv8 Small (yolov8s)",
+      "task": "Driver Vigilance, Fatigue & Phone Detection",
+      "dataset": "Commercial Driver In-Cabin Videos (Video-Wise Segregation)",
+      "dataset_split": {
+        "train_frames": 265,
+        "train_videos": ["driver_trip_normal.mp4", "candidate_driver_5gWIwOgzIsg.mp4", "candidate_driver_9mSpJbkzTjc.mp4"],
+        "val_frames": 164,
+        "val_videos": ["STONKAM 1080P Driver Fatigue Monitoring.mp4", "candidate_driver_KwR_rwzNJ38.mp4"],
+        "test_frames": 176,
+        "test_videos": ["candidate_driver_PazzdlNtB-k.mp4", "candidate_driver_rHAkyynLGeA.mp4"],
+        "total_frames": 605
+      },
+      "classes": ["attentive_driver", "cell_phone_usage", "driver_yawn_fatigue", "driver_drowsy_eyes_closed"],
+      "test_metrics": {
+        "precision": 0.0013,
+        "recall": 0.1536,
+        "map50": 0.0004,
+        "map50_95": 0.0001
+      },
+      "badge_label": "Experimental - not deployed",
+      "badge_class": "",
+      "badge_style": {"backgroundColor": "#F1F5F9", "color": "#64748B", "border": "1px solid #CBD5E1"},
+      "detail_text": "Experimental - not deployed; failed on unseen drivers (test mAP50 0.04%).",
+      "status": "Experimental - Retraining Required"
+    },
+    {
+      "id": "harsh_driving_gb",
+      "name": "harsh_driving_gb",
+      "architecture": "Gradient Boosting (30 IMU statistical features)",
+      "task": "Harsh Maneuver IMU Classification (Braking, Cornering, Acceleration)",
+      "dataset": "Saboor Ahmad HDDS (Run-Wise Split)",
+      "dataset_split": {
+        "train_windows": 1184,
+        "val_windows": 256,
+        "test_windows": 256,
+        "note": "Split by RUN (never by row): 70% train, 15% val, 15% test."
+      },
+      "classes": ["Aggressive Acceleration", "Aggressive Braking", "Aggressive Left Turn", "Aggressive Right Turn", "Normal Driving"],
+      "test_metrics": {
+        "accuracy": 0.7578,
+        "macro_f1": 0.5195
+      },
+      "badge_label": "Benchmark Baseline",
+      "badge_class": "cvs-badge-amber",
+      "detail_text": "Test accuracy 75.78% (macro F1 0.5195), run-wise held-out split (9 runs). Cross-dataset drops on unseen phones.",
+      "status": "Benchmark Baseline"
+    },
+    {
+      "id": "efficientdet_lite0",
+      "name": "efficientdet_lite0.tflite",
+      "architecture": "MediaPipe EfficientDet-Lite0 (TFLite XNNPACK)",
+      "task": "Mobile Edge Saloon Person Detection & Counting",
+      "dataset": "Commercial Vehicle Passenger CCTV (Video-Wise)",
+      "dataset_split": {
+        "val_frames": 18,
+        "val_source": "pnw6guavHwE (115 boxes: 84 seated, 31 standing)",
+        "test_frames": 12,
+        "test_source": "ednfumm_7dA (40 boxes: 0 seated, 40 standing)"
+      },
+      "classes": ["person"],
+      "val_metrics": {
+        "precision_iou_0_5": 0.4595,
+        "recall_iou_0_5": 0.1478,
+        "precision_iou_0_3": 0.7568,
+        "recall_iou_0_3": 0.2435,
+        "counting_mae": 4.33,
+        "signed_error": -4.33
+      },
+      "test_metrics": {
+        "precision_iou_0_5": 0.1471,
+        "recall_iou_0_5": 0.2500,
+        "precision_iou_0_3": 0.4265,
+        "recall_iou_0_3": 0.7250,
+        "counting_mae": 2.33,
+        "signed_error": 2.33
+      },
+      "badge_label": "Edge Asset",
+      "badge_class": "cvs-badge-amber",
+      "detail_text": "Edge asset (conf 0.25: test recall 72.5% @0.3, test MAE 2.33 people/frame, total runtime 14.1 seconds across 12 test frames, ~1.18 s/frame on CPU)",
+      "status": "Benchmarked"
+    }
+  ]
+}

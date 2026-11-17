@@ -25,6 +25,7 @@ from models import Vehicle, Driver, ViolationEvent, AuditLog, PassengerFeedback
 from crypto_chain import (
     GENESIS_HASH,
     compute_record_hash,
+    compute_snapshot_hash,
     verify_violation_chain,
     canonicalize_payload,
     encrypt_evidence,
@@ -34,8 +35,11 @@ from gis_engine import (
     calculate_menger_radius,
     compute_safe_curve_speed,
     compute_warning_distance,
+    compute_turn_direction,
+    compute_gradient,
     haversine_distance,
     evaluate_curve_ahead,
+    R_EARTH,
 )
 from safety_scorer import compute_driver_score_from_violations
 from main import app
@@ -116,6 +120,77 @@ def test_warning_distance_downhill_penalty():
     # Downhill requires greater stopping and warning distance
     assert dist_downhill > dist_flat
     assert dist_flat > 0.0
+
+
+def test_menger_curvature_50m_circle():
+    """Verify that 3 points situated along a 50m radius arc compute R ~ 50.0m."""
+    import math
+    lat0, lon0 = 33.0, 75.0
+    r_circle = 50.0
+    angles = [0.0, math.radians(20.0), math.radians(40.0)]
+    pts = []
+    for a in angles:
+        x = r_circle * math.cos(a)
+        y = r_circle * math.sin(a)
+        lat = lat0 + (y / R_EARTH) * (180.0 / math.pi)
+        lon = lon0 + (x / (R_EARTH * math.cos(math.radians(lat0)))) * (180.0 / math.pi)
+        pts.append((lat, lon))
+
+    r_calc = calculate_menger_radius(pts[0], pts[1], pts[2])
+    assert abs(r_calc - 50.0) < 0.5, f"Expected ~50m radius, got {r_calc}m"
+
+
+def test_turn_direction_left_vs_right_sign():
+    """Verify direction sign matches left vs right turn relative to vehicle heading."""
+    # Traveling due North from p1 to p2
+    p1 = (33.000, 75.000)
+    p2 = (33.001, 75.000)
+    # Turning East (Right)
+    p3_right = (33.002, 75.001)
+    # Turning West (Left)
+    p3_left = (33.002, 74.999)
+    # Continuing straight
+    p3_straight = (33.002, 75.000)
+
+    dir_right = compute_turn_direction(p1, p2, p3_right)
+    dir_left = compute_turn_direction(p1, p2, p3_left)
+    dir_straight = compute_turn_direction(p1, p2, p3_straight)
+
+    assert dir_right == "right", f"Expected right turn, got {dir_right}"
+    assert dir_left == "left", f"Expected left turn, got {dir_left}"
+    assert dir_straight == "straight", f"Expected straight, got {dir_straight}"
+
+
+def test_gradient_from_known_elevations():
+    """Verify gradient (rise / run) calculated correctly from known elevations."""
+    # 50m climb over 1000m run = +0.05 (+5%)
+    g_up = compute_gradient(1200.0, 1250.0, 1000.0)
+    assert abs(g_up - 0.05) < 1e-4
+
+    # 60m descent over 1000m run = -0.06 (-6%)
+    g_down = compute_gradient(1160.0, 1100.0, 1000.0)
+    assert abs(g_down - (-0.06)) < 1e-4
+
+    # Zero distance edge case
+    assert compute_gradient(1200.0, 1250.0, 0.0) == 0.0
+
+
+def test_stopping_distance_gradient_physics():
+    """
+    Verify stopping distance physics:
+    - Increases on negative gradient (downhill runway)
+    - Decreases on positive gradient (uphill braking assistance)
+    """
+    speed = 50.0  # km/h
+    d_flat = compute_warning_distance(speed, gradient=0.0)
+    d_downhill = compute_warning_distance(speed, gradient=-0.06)  # -6% downhill
+    d_uphill = compute_warning_distance(speed, gradient=+0.06)    # +6% uphill
+
+    assert d_downhill > d_flat, f"Downhill ({d_downhill}m) should exceed flat ({d_flat}m)"
+    assert d_uphill < d_flat, f"Uphill ({d_uphill}m) should be less than flat ({d_flat}m)"
+    # Clamping prevents division by zero even on extreme slope (-90%)
+    d_extreme = compute_warning_distance(speed, gradient=-0.90)
+    assert d_extreme > 0.0
 
 
 # ============================================================================
@@ -349,3 +424,88 @@ def test_dpdp_evidence_role_enforcement(client):
     assert log.actor_role == "TRANSPORT_AUTHORITY"
     assert log.actor_id == "inspector_patnitop_4"
     db.close()
+
+
+def test_evidence_snapshot_and_reading_tamper_detection():
+    """
+    Requirement 3: Evidence integrity verification.
+    Computes SHA-256 of event's snapshot and includes snapshot hash plus EAR/MAR
+    values in the hash-chained record payload.
+    Changing snapshot, EAR, or MAR must make verification fail.
+    """
+    now = datetime.utcnow()
+    original_snapshot = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP38...GENUINE_FRAME_DATA"
+
+    p1 = {
+        "id": str(uuid.uuid4()),
+        "violation_type": "DROWSINESS",
+        "severity": "CRITICAL",
+        "timestamp_device": now,
+        "lat": 33.0842,
+        "lon": 75.3265,
+        "speed_actual": 38.0,
+        "speed_safe": 30.0,
+        "curve_radius": 32.0,
+        "confidence": 0.98,
+        "sensor_mode": "GPS_LOCKED",
+        "seq_no": 1,
+        "ear": 0.175,
+        "mar": 0.42,
+        "evidence_snapshot": original_snapshot,
+    }
+
+    # Compute genuine record hash
+    h1 = compute_record_hash(GENESIS_HASH, p1)
+    snap_hash = compute_snapshot_hash(original_snapshot)
+
+    ev1 = ViolationEvent(
+        id=p1["id"],
+        violation_type=p1["violation_type"],
+        severity=p1["severity"],
+        timestamp_device=p1["timestamp_device"],
+        lat=p1["lat"],
+        lon=p1["lon"],
+        speed_actual=p1["speed_actual"],
+        speed_safe=p1["speed_safe"],
+        curve_radius=p1["curve_radius"],
+        confidence=p1["confidence"],
+        sensor_mode=p1["sensor_mode"],
+        seq_no=p1["seq_no"],
+        ear=p1["ear"],
+        mar=p1["mar"],
+        evidence_clip_ref=original_snapshot,
+        snapshot_hash=snap_hash,
+        prev_hash=GENESIS_HASH,
+        record_hash=h1,
+    )
+
+    # 1. Clean verification should pass
+    clean_res = verify_violation_chain([ev1], "JK02-1234")
+    assert clean_res["chain_intact"] is True
+    assert clean_res["tampered_seq_no"] is None
+
+    # 2. Tampering with snapshot image data must fail verification
+    ev1.evidence_clip_ref = "data:image/jpeg;base64,/9j/4AAQSkZJRg...TAMPERED_FAKE_FRAME"
+    tampered_snap_res = verify_violation_chain([ev1], "JK02-1234")
+    assert tampered_snap_res["chain_intact"] is False
+    assert tampered_snap_res["tampered_seq_no"] == 1
+    ev1.evidence_clip_ref = original_snapshot  # Restore
+
+    # 3. Tampering with EAR reading must fail verification
+    ev1.ear = 0.28
+    tampered_ear_res = verify_violation_chain([ev1], "JK02-1234")
+    assert tampered_ear_res["chain_intact"] is False
+    assert tampered_ear_res["tampered_seq_no"] == 1
+    ev1.ear = 0.175  # Restore
+
+    # 4. Tampering with MAR reading must fail verification
+    ev1.mar = 0.70
+    tampered_mar_res = verify_violation_chain([ev1], "JK02-1234")
+    assert tampered_mar_res["chain_intact"] is False
+    assert tampered_mar_res["tampered_seq_no"] == 1
+    ev1.mar = 0.42  # Restore
+
+    # 5. Restored record must pass verification again
+    restored_res = verify_violation_chain([ev1], "JK02-1234")
+    assert restored_res["chain_intact"] is True
+

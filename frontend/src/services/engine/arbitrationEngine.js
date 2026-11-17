@@ -177,7 +177,8 @@ export class ArbitrationEngine {
       heading: state.heading != null ? state.heading : 0,
       lat: state.lat != null ? state.lat : this.sensorHealth.lat,
       lon: state.lon != null ? state.lon : this.sensorHealth.lon,
-      gyroYawRateDegS: state.rotationRate?.alpha || state.gyroZ || 0,
+      gyroYawRateDegS: state.rotationRate?.alpha || state.gyroZ || state.yawRate || state.gyroGamma || 0,
+      simulationActive: Boolean(state.simulationActive || state.sensorMode === 'SIMULATION'),
     };
   }
 
@@ -210,7 +211,9 @@ export class ArbitrationEngine {
         state.candidateStartMs = now;
       }
       state.candidateConfidence = confidence != null ? confidence : 1.0;
-      state.candidatePayload = { metrics, snapshot };
+      state.candidatePayload = type === 'PHONE_USE'
+        ? { metrics, snapshot, isSevere: true }
+        : { metrics, snapshot };
     } else {
       if (state.activeCandidate) {
         state.activeCandidate = false;
@@ -376,19 +379,21 @@ export class ArbitrationEngine {
           }
         } else if (state.currentState === 'ADVISORY') {
           // 2. Escalation State Machine:
-          // If violation persists for > 5.0 seconds after ADVISORY, escalate to CRITICAL!
+          // If violation persists for > 5.0 seconds after ADVISORY, escalate state & alert cues
+          // without creating a duplicate confirmed violation event for the same episode (Item 2)
           const timeSinceAdvisory = now - (state.advisoryTimestampMs || now);
           if (timeSinceAdvisory >= ESCALATION_TIMEOUT_MS && !state.escalatedToCritical) {
-            const criticalRecord = this._fireViolation(
+            state.currentState = 'CRITICAL';
+            state.escalatedToCritical = true;
+            state.lastAlertTimestampMs = now;
+
+            const criticalRecord = this._buildViolationRecord(
               type,
               'CRITICAL',
               state.candidateConfidence,
               state.candidatePayload,
               state.activeViolationId, // links to same instance
             );
-            state.currentState = 'CRITICAL';
-            state.escalatedToCritical = true;
-            state.lastAlertTimestampMs = now;
 
             this.emit('escalatedViolation', {
               violationRecord: criticalRecord,
@@ -461,6 +466,13 @@ export class ArbitrationEngine {
   _buildViolationRecord(violationType, severity, confidence, payload = {}, existingId = null) {
     const nowIso = new Date().toISOString();
     const id = existingId || generateUUID();
+    const effectiveSeverity = violationType === 'PHONE_USE' ? 'CRITICAL' : severity;
+    const isSimulated = Boolean(
+      this.sensorHealth.sensorMode === 'SIMULATION' ||
+      this.sensorHealth.sensorMode === 'IMU_DEAD_RECKONING' ||
+      this.sensorHealth.simulationActive ||
+      payload.isSimulated
+    );
 
     return {
       id,
@@ -468,7 +480,7 @@ export class ArbitrationEngine {
       vehicle_id: this.metadata.vehicleId,
       driver_id: this.metadata.driverId,
       violation_type: violationType,
-      severity,
+      severity: effectiveSeverity,
       timestamp_device: nowIso,
       lat: Number(this.sensorHealth.lat.toFixed(5)),
       lon: Number(this.sensorHealth.lon.toFixed(5)),
@@ -479,6 +491,8 @@ export class ArbitrationEngine {
       sensor_mode: this.sensorHealth.sensorMode,
       evidence_clip_ref: payload.snapshot || null,
       payload_details: payload,
+      isSimulated: isSimulated,
+      is_simulated: isSimulated,
     };
   }
 

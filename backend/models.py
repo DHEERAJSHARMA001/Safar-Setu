@@ -111,8 +111,13 @@ class ViolationEvent(Base):
         String(30), default="GPS_LOCKED", nullable=False
     )  # "GPS_LOCKED" | "IMU_DEAD_RECKONING"
 
-    # Encrypted/watermarked evidence snapshot reference (DPDP Act 2023)
+    # Encrypted/watermarked evidence snapshot reference
     evidence_clip_ref: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    snapshot_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    # In-Cabin Telemetry Readings
+    ear: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    mar: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
     # Tamper-evident cryptographic ledger chain fields (FR-11)
     prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)

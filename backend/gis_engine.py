@@ -150,6 +150,53 @@ def compute_warning_distance(
     return round(reaction_dist + braking_dist, 1)
 
 
+def compute_turn_direction(
+    p1: Tuple[float, float],
+    p2: Tuple[float, float],
+    p3: Tuple[float, float],
+    straight_radius_threshold: float = 1000.0,
+) -> str:
+    """
+    Computes curve turn direction ('left', 'right', or 'straight') from 3 consecutive coordinates (lat, lon).
+    Uses tangent bearing change:
+      b1 = bearing(p1, p2)
+      b2 = bearing(p2, p3)
+      delta = ((b2 - b1 + 540) % 360) - 180
+      delta > 0 -> 'right' (clockwise)
+      delta < 0 -> 'left' (counter-clockwise)
+    """
+    r = calculate_menger_radius(p1, p2, p3)
+    if r >= straight_radius_threshold:
+        return "straight"
+
+    phi1, phi2 = math.radians(p1[0]), math.radians(p2[0])
+    dlam1 = math.radians(p2[1] - p1[1])
+    y1 = math.sin(dlam1) * math.cos(phi2)
+    x1 = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(dlam1)
+    b1 = (math.degrees(math.atan2(y1, x1)) + 360.0) % 360.0
+
+    phi2, phi3 = math.radians(p2[0]), math.radians(p3[0])
+    dlam2 = math.radians(p3[1] - p2[1])
+    y2 = math.sin(dlam2) * math.cos(phi3)
+    x2 = math.cos(phi2) * math.sin(phi3) - math.sin(phi2) * math.cos(phi3) * math.cos(dlam2)
+    b2 = (math.degrees(math.atan2(y2, x2)) + 360.0) % 360.0
+
+    delta = ((b2 - b1 + 540.0) % 360.0) - 180.0
+    if abs(delta) < 0.1:
+        return "straight"
+    return "right" if delta > 0 else "left"
+
+
+def compute_gradient(elev_start: float, elev_end: float, distance_m: float) -> float:
+    """
+    Computes road gradient (rise over run) from known elevations over distance:
+      G = (elev_end - elev_start) / distance_m
+    """
+    if distance_m <= 0:
+        return 0.0
+    return round((elev_end - elev_start) / distance_m, 4)
+
+
 # ============================================================================
 # Pre-Cached High-Risk NH44 / Patnitop GeoJSON Road Geometry
 # ============================================================================
