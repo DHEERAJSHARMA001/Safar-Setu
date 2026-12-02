@@ -4,8 +4,17 @@ Adheres strictly to SRS FR-11, FR-12, FR-13, NFR-1, NFR-4, and AGENTS.md.
 """
 
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
+import hmac
+import os
+from pathlib import Path
 from typing import List, Optional, Dict, Any
+
+from dotenv import load_dotenv
+# Load environment variables from .env
+root_dir = Path(__file__).resolve().parent.parent
+load_dotenv(root_dir / ".env")
+load_dotenv()
 
 from fastapi import (
     FastAPI,
@@ -36,6 +45,7 @@ from schemas import (
     PassengerFeedbackCreate,
     PassengerFeedbackResponse,
     AuditLogResponse,
+    GPSReadingSchema,
 )
 from crypto_chain import (
     verify_violation_chain,
@@ -759,6 +769,101 @@ def reset_demo_database(db: Session = Depends(get_db)):
     return {
         "status": "RESET_COMPLETE",
         "message": "Database reseeded with initial fleet (JK02-1234, JK01-5678, JK14-9988) and verified hash chain.",
+    }
+
+
+# ============================================================================
+# 9. Live Hardware GPS Telemetry (ESP32 + NEO-6M via USB)
+# ============================================================================
+
+latest_gps_fix: Optional[Dict[str, Any]] = None
+
+
+def verify_gps_device_key(x_device_key: Optional[str] = Header(None, alias="X-Device-Key")) -> str:
+    """
+    Validates X-Device-Key header using constant-time comparison against GPS_DEVICE_KEY.
+    """
+    expected_key = os.getenv("GPS_DEVICE_KEY", "")
+    if not x_device_key:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing required X-Device-Key header",
+        )
+    if not expected_key:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="GPS_DEVICE_KEY not configured on server",
+        )
+    if not hmac.compare_digest(x_device_key.encode("utf-8"), expected_key.encode("utf-8")):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid X-Device-Key header",
+        )
+    return x_device_key
+
+
+@app.post(
+    "/api/v1/gps",
+    tags=["Live Hardware GPS"],
+    summary="Ingest live telematics from ESP32 + NEO-6M USB GPS module",
+)
+async def post_gps_reading(
+    reading: GPSReadingSchema,
+    _key: str = Depends(verify_gps_device_key),
+):
+    """
+    Receives validated hardware GPS fixes from tools/gps_bridge.py,
+    records the fix with received_at, and broadcasts it across live WebSockets.
+    """
+    global latest_gps_fix
+    now_utc = datetime.now(timezone.utc)
+    fix_data = {
+        **reading.model_dump(),
+        "received_at": now_utc.isoformat(),
+        "received_at_epoch": now_utc.timestamp(),
+    }
+    latest_gps_fix = fix_data
+
+    # Broadcast to all connected dashboard WebSockets
+    await ws_manager.broadcast({
+        "event_type": "GPS_TELEMETRY",
+        "data": fix_data,
+    })
+
+    return {
+        "status": "ok",
+        "received_at": fix_data["received_at"],
+        "data": fix_data,
+    }
+
+
+@app.get(
+    "/api/v1/gps/latest",
+    tags=["Live Hardware GPS"],
+    summary="Retrieve latest hardware GPS fix and health status",
+)
+def get_latest_gps():
+    """
+    Returns the most recent GPS fix received from the ESP32 + NEO-6M module,
+    including fix age and whether the signal is considered live or weak.
+    """
+    global latest_gps_fix
+    if latest_gps_fix is None:
+        return {
+            "status": "no_data",
+            "latest": None,
+            "gps_status": "no data",
+        }
+
+    now_epoch = datetime.now(timezone.utc).timestamp()
+    age_seconds = round(max(0.0, now_epoch - latest_gps_fix.get("received_at_epoch", now_epoch)), 1)
+    is_weak = (not latest_gps_fix.get("fix", False)) or (age_seconds > 5.0)
+
+    return {
+        "status": "ok",
+        "latest": latest_gps_fix,
+        "age_seconds": age_seconds,
+        "gps_status": "GPS weak" if is_weak else "GPS: Live",
     }
 
 

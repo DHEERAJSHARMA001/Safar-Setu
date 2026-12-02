@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import {
   Layers,
   Activity,
@@ -22,6 +22,8 @@ import BlackboxView from './views/BlackboxView';
 import DriversView from './views/DriversView';
 import SettingsView from './views/SettingsView';
 import DemoChecklistModal from './components/DemoChecklistModal';
+import ErrorBoundary from './components/ErrorBoundary';
+import BrandedLoadingScreen from './components/BrandedLoadingScreen';
 
 export default function App() {
   // Navigation State (6 Pages per specification)
@@ -241,10 +243,10 @@ export default function App() {
               Online
             </span>
 
-            {/* GPS Chip (Matches Settings "Demo data") */}
-            <span className="cvs-badge cvs-badge-amber">
+            {/* GPS Chip: "GPS: Live" when position source is LIVE, "GPS: Simulated" when SIMULATED */}
+            <span className={`cvs-badge ${snapshot?.positionSource === 'LIVE' ? 'cvs-badge-green' : 'cvs-badge-amber'}`}>
               <span className="cvs-badge-dot" />
-              GPS (Demo)
+              {snapshot?.positionSource === 'LIVE' ? 'GPS: Live' : 'GPS: Simulated'}
             </span>
 
             {/* Camera Chip: "Camera: Live" only while a webcam stream is active */}
@@ -257,48 +259,52 @@ export default function App() {
 
         {/* MAIN CONTENT AREA */}
         <main style={{ padding: '24px', flex: 1, maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
-          {activePage === 'FLEET' && (
-            <FleetOverviewView
-              snapshot={snapshot}
-              onNavigateToLive={(reg) => navigateTo('MONITOR', reg)}
-              onSelectBus={(reg) => setActiveBusReg(reg)}
-            />
-          )}
+          <ErrorBoundary onReset={() => setActivePage('FLEET')}>
+            <Suspense fallback={<BrandedLoadingScreen message="Loading Dashboard View..." />}>
+              {activePage === 'FLEET' && (
+                <FleetOverviewView
+                  snapshot={snapshot}
+                  onNavigateToLive={(reg) => navigateTo('MONITOR', reg)}
+                  onSelectBus={(reg) => setActiveBusReg(reg)}
+                />
+              )}
 
-          {activePage === 'MONITOR' && (
-            <LiveMonitoringView
-              snapshot={snapshot}
-              activeBusReg={activeBusReg}
-              onSelectBus={(reg) => setActiveBusReg(reg)}
-            />
-          )}
+              {activePage === 'MONITOR' && (
+                <LiveMonitoringView
+                  snapshot={snapshot}
+                  activeBusReg={activeBusReg}
+                  onSelectBus={(reg) => setActiveBusReg(reg)}
+                />
+              )}
 
-          {activePage === 'EVENTS' && (
-            <EventsView
-              snapshot={snapshot}
-            />
-          )}
+              {activePage === 'EVENTS' && (
+                <EventsView
+                  snapshot={snapshot}
+                />
+              )}
 
-          {activePage === 'BLACKBOX' && (
-            <BlackboxView
-              snapshot={snapshot}
-              activeBusReg={activeBusReg}
-              onSelectBus={(reg) => setActiveBusReg(reg)}
-            />
-          )}
+              {activePage === 'BLACKBOX' && (
+                <BlackboxView
+                  snapshot={snapshot}
+                  activeBusReg={activeBusReg}
+                  onSelectBus={(reg) => setActiveBusReg(reg)}
+                />
+              )}
 
-          {activePage === 'DRIVERS' && (
-            <DriversView
-              snapshot={snapshot}
-              onNavigateToLive={(reg) => navigateTo('MONITOR', reg)}
-            />
-          )}
+              {activePage === 'DRIVERS' && (
+                <DriversView
+                  snapshot={snapshot}
+                  onNavigateToLive={(reg) => navigateTo('MONITOR', reg)}
+                />
+              )}
 
-          {activePage === 'SETTINGS' && (
-            <SettingsView
-              snapshot={snapshot}
-            />
-          )}
+              {activePage === 'SETTINGS' && (
+                <SettingsView
+                  snapshot={snapshot}
+                />
+              )}
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
 

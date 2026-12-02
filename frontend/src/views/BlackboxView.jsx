@@ -29,7 +29,7 @@ export default function BlackboxView({ snapshot, activeBusReg, onSelectBus }) {
   const busTrips = trips[currentBus.registration] || [
     {
       id: 'TRIP-DEFAULT',
-      name: `Trip #101: ${currentBus.route || 'Patnitop Corridor'}`,
+      name: `Trip #101: ${currentBus.route || 'NH-44 Jammu General Bus Stand ↔ Srinagar Corridor'}`,
       date: 'Today, 09:00 AM',
       recordsCount: 7,
       tampered: false,
@@ -625,7 +625,7 @@ export default function BlackboxView({ snapshot, activeBusReg, onSelectBus }) {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--cvs-border-subtle)', paddingBottom: '6px' }}>
                   <span style={{ color: 'var(--cvs-text-muted)' }}>Corridor Location</span>
-                  <span style={{ textAlign: 'right' }}>{selectedRecord.location || (currentBus.route || 'Patnitop Corridor')}</span>
+                  <span style={{ textAlign: 'right' }}>{selectedRecord.location || (currentBus.route || 'NH-44 Jammu General Bus Stand ↔ Srinagar Corridor')}</span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '4px' }}>

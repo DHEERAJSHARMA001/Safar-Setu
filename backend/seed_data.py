@@ -52,8 +52,8 @@ def seed_initial_fleet(db: Session) -> None:
         registration="JK02-1234",
         permitted_capacity=32,
         assigned_driver_id=driver_1.id,
-        current_lat=33.08415,
-        current_lon=75.32612,
+        current_lat=32.7315,
+        current_lon=74.8645,
         current_speed=38.5,
         sensor_mode="GPS_LOCKED",
         last_seen=datetime.utcnow(),
@@ -87,7 +87,7 @@ def seed_initial_fleet(db: Session) -> None:
     # 3. Create a Verified 3-Record Cryptographic Blackbox Hash Chain for JK02-1234
     now = datetime.utcnow()
     
-    # Event 1 (Genesis link)
+    # Event 1 (Genesis link - Jammu General Bus Stand)
     ev1_id = str(uuid.uuid4())
     ev1_time = now - timedelta(minutes=45)
     ev1_payload = {
@@ -95,11 +95,11 @@ def seed_initial_fleet(db: Session) -> None:
         "violation_type": "OVERSPEED_CURVE",
         "severity": "ADVISORY",
         "timestamp_device": ev1_time,
-        "lat": 33.08415,
-        "lon": 75.32612,
+        "lat": 32.73150,
+        "lon": 74.86450,
         "speed_actual": 38.0,
-        "speed_safe": 26.5,
-        "curve_radius": 31.8,
+        "speed_safe": 28.0,
+        "curve_radius": 35.0,
         "confidence": 0.95,
         "sensor_mode": "GPS_LOCKED",
         "seq_no": 1,
@@ -114,22 +114,22 @@ def seed_initial_fleet(db: Session) -> None:
         timestamp_device=ev1_time,
         timestamp_server=ev1_time + timedelta(seconds=2),
         arrived_late=False,
-        lat=33.08415,
-        lon=75.32612,
+        lat=32.73150,
+        lon=74.86450,
         speed_actual=38.0,
-        speed_safe=26.5,
-        curve_radius=31.8,
+        speed_safe=28.0,
+        curve_radius=35.0,
         confidence=0.95,
         sensor_mode="GPS_LOCKED",
         evidence_clip_ref=encrypt_evidence(
-            "Snapshot: Patnitop Hairpin Bend 1, Speed: 38 km/h, Safe: 26.5 km/h, Radius: 31.8m"
+            "Snapshot: Jammu General Bus Stand Corridor Entry, Speed: 38 km/h, Safe: 28.0 km/h, Radius: 35.0m"
         ),
         prev_hash=GENESIS_HASH,
         record_hash=hash_1,
         seq_no=1,
     )
 
-    # Event 2
+    # Event 2 (Nagrota Bypass)
     ev2_id = str(uuid.uuid4())
     ev2_time = now - timedelta(minutes=30)
     ev2_payload = {
@@ -137,8 +137,8 @@ def seed_initial_fleet(db: Session) -> None:
         "violation_type": "DROWSINESS",
         "severity": "ADVISORY",
         "timestamp_device": ev2_time,
-        "lat": 33.08502,
-        "lon": 75.32745,
+        "lat": 32.78900,
+        "lon": 74.91200,
         "speed_actual": 34.0,
         "speed_safe": 30.0,
         "curve_radius": 38.0,
@@ -156,22 +156,22 @@ def seed_initial_fleet(db: Session) -> None:
         timestamp_device=ev2_time,
         timestamp_server=ev2_time + timedelta(seconds=3),
         arrived_late=False,
-        lat=33.08502,
-        lon=75.32745,
+        lat=32.78900,
+        lon=74.91200,
         speed_actual=34.0,
         speed_safe=30.0,
         curve_radius=38.0,
         confidence=0.91,
         sensor_mode="GPS_LOCKED",
         evidence_clip_ref=encrypt_evidence(
-            "Snapshot: Driver EAR dropped below 0.20 for 2.2 seconds (EAR=0.185, MAR=0.62)"
+            "Snapshot: Driver EAR dropped below 0.20 near Nagrota Bypass (EAR=0.185, MAR=0.62)"
         ),
         prev_hash=hash_1,
         record_hash=hash_2,
         seq_no=2,
     )
 
-    # Event 3 (Critical overspeed)
+    # Event 3 (Critical overspeed - Udhampur Approach)
     ev3_id = str(uuid.uuid4())
     ev3_time = now - timedelta(minutes=15)
     ev3_payload = {
@@ -179,11 +179,11 @@ def seed_initial_fleet(db: Session) -> None:
         "violation_type": "OVERSPEED_CURVE",
         "severity": "CRITICAL",
         "timestamp_device": ev3_time,
-        "lat": 33.08595,
-        "lon": 75.32882,
+        "lat": 32.92400,
+        "lon": 75.13500,
         "speed_actual": 47.5,
-        "speed_safe": 24.0,
-        "curve_radius": 27.5,
+        "speed_safe": 26.0,
+        "curve_radius": 28.5,
         "confidence": 0.98,
         "sensor_mode": "GPS_LOCKED",
         "seq_no": 3,
@@ -198,15 +198,15 @@ def seed_initial_fleet(db: Session) -> None:
         timestamp_device=ev3_time,
         timestamp_server=ev3_time + timedelta(seconds=4),
         arrived_late=False,
-        lat=33.08595,
-        lon=75.32882,
+        lat=32.92400,
+        lon=75.13500,
         speed_actual=47.5,
-        speed_safe=24.0,
-        curve_radius=27.5,
+        speed_safe=26.0,
+        curve_radius=28.5,
         confidence=0.98,
         sensor_mode="GPS_LOCKED",
         evidence_clip_ref=encrypt_evidence(
-            "Snapshot: Patnitop Hairpin Bend 2, Actual: 47.5 km/h, Safe: 24.0 km/h, Delta: +23.5 km/h"
+            "Snapshot: Udhampur Bus Stand Approach Curve, Actual: 47.5 km/h, Safe: 26.0 km/h, Delta: +21.5 km/h"
         ),
         prev_hash=hash_2,
         record_hash=hash_3,
@@ -220,7 +220,7 @@ def seed_initial_fleet(db: Session) -> None:
         vehicle_id=v1.id,
         trip_id="TRIP-JK-042",
         rating=4,
-        comment="Smooth driving overall, but speed warning chimed near Patnitop.",
+        comment="Smooth driving overall along the NH-44 Jammu to Srinagar highway.",
         is_sos=False,
         created_at=now - timedelta(minutes=10),
     )

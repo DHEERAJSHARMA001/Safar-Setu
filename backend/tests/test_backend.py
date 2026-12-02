@@ -10,6 +10,7 @@ Covers:
 
 import sys
 import os
+import time
 from datetime import datetime, timedelta
 import uuid
 import pytest
@@ -508,4 +509,145 @@ def test_evidence_snapshot_and_reading_tamper_detection():
     # 5. Restored record must pass verification again
     restored_res = verify_violation_chain([ev1], "JK02-1234")
     assert restored_res["chain_intact"] is True
+
+
+def test_gps_telemetry_valid_post_and_get():
+    """Valid POST to /api/v1/gps returns 200 and updates /api/v1/gps/latest."""
+    os.environ["GPS_DEVICE_KEY"] = "test-secret-key-123"
+    client = TestClient(app)
+
+    payload = {
+        "device_id": "esp32-neo6m-test",
+        "fix": True,
+        "lat": 32.726601,
+        "lon": 74.857025,
+        "speed_kmh": 45.2,
+        "course": 182.5,
+        "sats": 9,
+        "hdop": 1.15,
+        "age_ms": 150,
+    }
+
+    # Valid POST with matching X-Device-Key
+    res = client.post(
+        "/api/v1/gps",
+        json=payload,
+        headers={"X-Device-Key": "test-secret-key-123"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["status"] == "ok"
+    assert "received_at" in data
+    assert data["data"]["lat"] == 32.726601
+    assert data["data"]["speed_kmh"] == 45.2
+
+    # Verify GET /api/v1/gps/latest returns it with Live status
+    latest_res = client.get("/api/v1/gps/latest")
+    assert latest_res.status_code == 200
+    latest_data = latest_res.json()
+    assert latest_data["status"] == "ok"
+    assert latest_data["latest"]["device_id"] == "esp32-neo6m-test"
+    assert latest_data["latest"]["lat"] == 32.726601
+    assert latest_data["gps_status"] == "GPS: Live"
+    assert latest_data["age_seconds"] <= 2.0
+
+
+def test_gps_telemetry_wrong_key_401():
+    """POST /api/v1/gps with wrong or missing X-Device-Key returns 401."""
+    os.environ["GPS_DEVICE_KEY"] = "test-secret-key-123"
+    client = TestClient(app)
+
+    payload = {
+        "device_id": "esp32-neo6m-test",
+        "fix": True,
+        "lat": 32.726601,
+        "lon": 74.857025,
+        "speed_kmh": 45.2,
+        "sats": 8,
+    }
+
+    # Missing header -> 401
+    res_missing = client.post("/api/v1/gps", json=payload)
+    assert res_missing.status_code == 401
+
+    # Wrong key -> 401
+    res_wrong = client.post(
+        "/api/v1/gps",
+        json=payload,
+        headers={"X-Device-Key": "incorrect-key"},
+    )
+    assert res_wrong.status_code == 401
+
+
+def test_gps_telemetry_out_of_range_lat_422():
+    """POST /api/v1/gps with out-of-range latitude returns 422."""
+    os.environ["GPS_DEVICE_KEY"] = "test-secret-key-123"
+    client = TestClient(app)
+
+    payload_high = {
+        "device_id": "esp32-neo6m-test",
+        "fix": True,
+        "lat": 95.0,  # Out of range (> 90.0)
+        "lon": 74.857025,
+        "speed_kmh": 45.2,
+        "sats": 8,
+    }
+
+    res_high = client.post(
+        "/api/v1/gps",
+        json=payload_high,
+        headers={"X-Device-Key": "test-secret-key-123"},
+    )
+    assert res_high.status_code == 422
+
+    payload_low = {
+        "device_id": "esp32-neo6m-test",
+        "fix": True,
+        "lat": -95.0,  # Out of range (< -90.0)
+        "lon": 74.857025,
+        "speed_kmh": 45.2,
+        "sats": 8,
+    }
+
+    res_low = client.post(
+        "/api/v1/gps",
+        json=payload_low,
+        headers={"X-Device-Key": "test-secret-key-123"},
+    )
+    assert res_low.status_code == 422
+
+
+def test_gps_stale_data_shows_gps_weak():
+    """Stale GPS fix (> 5 s) or fix=False returns 'GPS weak'."""
+    os.environ["GPS_DEVICE_KEY"] = "test-secret-key-123"
+    client = TestClient(app)
+
+    # 1. Post a fix with fix=False
+    payload_nofix = {
+        "device_id": "esp32-neo6m-test",
+        "fix": False,
+        "lat": 32.726601,
+        "lon": 74.857025,
+        "speed_kmh": 0.0,
+        "sats": 2,
+    }
+    client.post(
+        "/api/v1/gps",
+        json=payload_nofix,
+        headers={"X-Device-Key": "test-secret-key-123"},
+    )
+    r1 = client.get("/api/v1/gps/latest")
+    assert r1.status_code == 200
+    assert r1.json()["gps_status"] == "GPS weak"
+
+    # 2. Simulate stale timestamp (> 5 seconds ago)
+    import main as app_module
+    app_module.latest_gps_fix["fix"] = True
+    app_module.latest_gps_fix["received_at_epoch"] = time.time() - 10.0  # 10s old
+    r2 = client.get("/api/v1/gps/latest")
+    assert r2.status_code == 200
+    data2 = r2.json()
+    assert data2["age_seconds"] >= 9.0
+    assert data2["gps_status"] == "GPS weak"
+
 

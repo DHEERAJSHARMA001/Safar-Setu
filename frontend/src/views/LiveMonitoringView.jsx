@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Play,
   Square,
@@ -26,16 +26,17 @@ import visionEngine from '../services/vision/visionEngine';
 import arbitrationEngine from '../services/engine/arbitrationEngine';
 import alarmManager, { ALERT_SOURCES } from '../services/engine/alarmManager';
 import sensorEngine from '../services/sensors/sensorFusion';
-import gisEngine from '../services/engine/offlineGisEngine';
+import gisEngine, { DEFAULT_CORRIDOR_STOPS, formatCorridorLocation, getPlainEnglishCurveName, getSlopeBadge, isValidGpsFix } from '../services/engine/offlineGisEngine';
 import fleetStore, { formatTimeOnly, normalizeRecordSource } from '../services/fleetStore';
 import passengerIncidentTracker from '../services/vision/passengerIncidentTracker';
+import RouteCorridorMap from '../components/RouteCorridorMap';
 
 /**
  * Calculates letterbox / pillarbox scale, dimensions, and offset for canvas mapping.
  * fitMode: 'contain' ("Fit") preserves full frame with letterboxing/pillarboxing.
  * fitMode: 'cover' ("Fill") fills container, cropping excess.
  */
-export function getVideoDisplayRect(containerW, containerH, videoW, videoH, fitMode = 'contain') {
+export function getVideoDisplayRect(containerW, containerH, videoW, videoH, fitMode = 'contain', focalY = 0.5) {
   if (!videoW || !videoH || !containerW || !containerH) {
     return { offsetX: 0, offsetY: 0, displayW: containerW, displayH: containerH, scale: 1 };
   }
@@ -45,14 +46,18 @@ export function getVideoDisplayRect(containerW, containerH, videoW, videoH, fitM
   const displayW = videoW * scale;
   const displayH = videoH * scale;
   const offsetX = (containerW - displayW) / 2;
-  const offsetY = (containerH - displayH) / 2;
+  const offsetY = fitMode === 'cover'
+    ? (containerH - displayH) * focalY
+    : (containerH - displayH) / 2;
   return { offsetX, offsetY, displayW, displayH, scale };
 }
 
 const fallbackVideoConfig = {
   driver: [
+    { label: '🚌 Bus Driver Cabin — Route 1 (Active Driving)', file: 'kerala_bus_driver_01.mp4' },
     { label: 'Driver In-Cabin (Standard)', file: 'real_driver_cabin_trip.mp4' },
     { label: 'Driver Face View (85% Face Det)', file: 'candidate_driver_rHAkyynLGeA.mp4' },
+    { label: '🚌 Bus Driver Cabin — Route 2 (Gear & Steering)', file: 'kerala_bus_driver_02.mp4' },
   ],
   passenger: [
     { label: 'AC Coach Seated (Aisle Movement)', file: 'ac_coach_seated.mp4' },
@@ -68,96 +73,676 @@ const fallbackVideoConfig = {
 };
 
 /**
- * 500m Route Ahead Look-Ahead Strip & Profile Chart Component
- * Visualizes OpenStreetMap corridor polyline ahead with curve marker pins,
- * bridge/tunnel milestones, and DEM elevation/gradient profile.
+ * Combined Corridor Station Journey & Immediate 500m Look-Ahead Component
+ *
+ * Implements:
+ * 1. Top Section — Corridor Station Journey (Jammu General Bus Stand -> Srinagar TRC NH-44, 319 km · 16 Stops):
+ *    - Ordered stops from places.json / DEFAULT_CORRIDOR_STOPS
+ *    - Passed stops: solid brand green #15803d circle with checkmark
+ *    - Current Bus Position: live/simulated pill (JK02-1234 · km covered / 319.1 km) on the active segment
+ *    - Next Station / Stop: highlighted active ring & pill with Stop Name, Distance Ahead, and ETA
+ *    - Upcoming stops: neutral grey nodes (#94a3b8)
+ *    - Compact legend/header showing current corridor leg and next stop distance/ETA
+ * 2. Bottom Section — Immediate 500 m Curve & Stop Look-Ahead (0m to 500m):
+ *    - 0m - 100m - 200m - 300m - 400m - 500m ruler track
+ *    - Upcoming curves: ↰/↱ R...m with severity color
+ *    - Upcoming bus stops in next 500m: distinct blue pin + stop name callout
+ *    - Multi-tier staggered label heights preventing any collision with BUS (0m) or each other
  */
-function RouteLookAheadStrip({ lookAhead }) {
-  if (!lookAhead || lookAhead.length === 0) {
-    return (
-      <div style={{ padding: '8px 12px', borderRadius: 'var(--radius-sm)', backgroundColor: '#FFFFFF', border: '1px solid var(--cvs-border)', fontSize: '0.70rem', color: 'var(--cvs-text-muted)', textAlign: 'center' }}>
-        Awaiting 500m look-ahead route points from OpenStreetMap corridor...
-      </div>
-    );
+function RouteLookAheadStrip({
+  lookAhead = [],
+  gisState = null,
+  currentBus = null,
+  sensorState = null,
+  liveGps = null,
+  isLive = false,
+}) {
+  const stops = DEFAULT_CORRIDOR_STOPS;
+  const totalCorridorM = gisState?.totalCorridorLengthM || 319060.0;
+  const totalCorridorKm = (totalCorridorM / 1000).toFixed(1);
+
+  const hasValidLiveGps = isLive && isValidGpsFix(liveGps);
+
+  // Resolve current chainage along the corridor (in meters, 0.0 at Jammu General Bus Stand to 319060.0 at Srinagar)
+  let currentChainageM = 0;
+  if (!isLive && sensorState?.distM != null && !isNaN(sensorState.distM)) {
+    currentChainageM = Number(sensorState.distM);
+  } else if (gisState?.currentChainageM != null && !isNaN(gisState.currentChainageM)) {
+    currentChainageM = Number(gisState.currentChainageM);
+  } else if (gisState?.matchedPoint?.dist_m != null && !isNaN(gisState.matchedPoint.dist_m)) {
+    currentChainageM = Number(gisState.matchedPoint.dist_m);
+  } else if (sensorState?.distM != null && !isNaN(sensorState.distM)) {
+    currentChainageM = Number(sensorState.distM);
   }
+  currentChainageM = Math.max(0, Math.min(totalCorridorM, currentChainageM));
 
-  const svgW = 440;
-  const svgH = 58;
-  const padL = 36;
-  const padR = 36;
-  const availW = svgW - padL - padR;
+  // Determine next stop index
+  let nextStopIdx = stops.findIndex((s, idx) => idx > 0 && s.corridor_chainage_m > currentChainageM + 30);
+  if (nextStopIdx === -1) {
+    nextStopIdx = stops.length - 1;
+  }
+  const prevStopIdx = Math.max(0, nextStopIdx - 1);
+  const prevStop = stops[prevStopIdx];
+  const nextStop = stops[nextStopIdx];
 
-  // Identify distinct curve markers (radius < 250m, local minima)
-  const curveMarkers = [];
-  for (let i = 1; i < lookAhead.length - 1; i++) {
-    const r = lookAhead[i].radius_m;
-    if (r < 250 && r <= lookAhead[i - 1].radius_m && r <= lookAhead[i + 1].radius_m) {
-      if (curveMarkers.length === 0 || Math.abs(lookAhead[i].distanceAhead_m - curveMarkers[curveMarkers.length - 1].dist) > 50) {
-        curveMarkers.push({
-          dist: lookAhead[i].distanceAhead_m,
-          radius: r,
-          dir: lookAhead[i].direction,
-          x: padL + Math.min(1, lookAhead[i].distanceAhead_m / 500) * availW,
+  const distToNextM = Math.max(0, nextStop.corridor_chainage_m - currentChainageM);
+  const distToNextStr = distToNextM >= 1000
+    ? `${(distToNextM / 1000).toFixed(1)} km`
+    : `${Math.round(distToNextM)} m`;
+
+  const speedKmh = hasValidLiveGps && liveGps?.speed_kmh != null
+    ? liveGps.speed_kmh
+    : (sensorState?.speedKmh || currentBus?.speed || 38);
+  const effSpeedMps = Math.max(3.0, (speedKmh || 38) / 3.6);
+  const etaSec = Math.round(distToNextM / effSpeedMps);
+  const etaMin = Math.max(1, Math.round(etaSec / 60));
+
+  // Stepper SVG metrics (1600px width provides generous ~95px per stop for all 16 stops)
+  const stepSvgW = 1600;
+  const stepSvgH = 92;
+  const padL = 52;
+  const padR = 52;
+  const availW = stepSvgW - padL - padR;
+  const trackY = 42;
+
+  // X coordinate of each of the 16 stops (evenly distributed across timeline width)
+  const stopXs = stops.map((_, i) => padL + i * (availW / (stops.length - 1)));
+
+  // Bus position along active segment
+  const xPrev = stopXs[prevStopIdx];
+  const xNext = stopXs[nextStopIdx];
+  const segDistSpan = Math.max(1, nextStop.corridor_chainage_m - prevStop.corridor_chainage_m);
+  const segRatio = Math.max(0, Math.min(1, (currentChainageM - prevStop.corridor_chainage_m) / segDistSpan));
+  const xBus = prevStopIdx === nextStopIdx ? xNext : xPrev + segRatio * (xNext - xPrev);
+
+  const busPillW = 148;
+  const busPillH = 20;
+  const busPillX = Math.max(padL + busPillW / 2 - 10, Math.min(padL + availW - busPillW / 2 + 10, xBus));
+
+  // -------------------------------------------------------------------------
+  // Bottom Section: Visual Winding Road Curve Ribbon & 1.5 km Sector Look-Ahead
+  // -------------------------------------------------------------------------
+  const rulerSvgW = 1000;
+  const rulerSvgH = 132;
+  const baselineY = 68; // Winding road ribbon centerline
+  const ticksY = 112;   // Distance tick mark ruler line
+  const ticksTextY = 125;
+
+  // Extract DEM Elevation profile
+  const currentAlt = gisState?.altitude_m != null
+    ? Number(gisState.altitude_m)
+    : (gisState?.matchedPoint?.altitude_m != null
+      ? Number(gisState.matchedPoint.altitude_m)
+      : (Array.isArray(lookAhead) && lookAhead[0]?.altitude_m != null ? Number(lookAhead[0].altitude_m) : 327.0));
+
+  let endAlt = currentAlt;
+  if (Array.isArray(lookAhead) && lookAhead.length > 0) {
+    const lastLook = lookAhead[lookAhead.length - 1];
+    if (lastLook?.altitude_m != null) endAlt = Number(lastLook.altitude_m);
+  }
+  const diffAlt = endAlt - currentAlt;
+  const overallGrad = diffAlt / 1500;
+  const currentGrad = gisState?.gradient != null ? gisState.gradient : overallGrad;
+  const effectiveSlopeGrad = Math.abs(currentGrad) >= 0.01 ? currentGrad : overallGrad;
+  const slopeBadge = getSlopeBadge(effectiveSlopeGrad);
+
+  // 1. Extract Upcoming Curves (Up to 4 curves across sector)
+  const curveMarkers = useMemo(() => {
+    if (Array.isArray(gisState?.upcomingCurves) && gisState.upcomingCurves.length > 0) {
+      return gisState.upcomingCurves
+        .map((c) => ({
+          dist: Math.max(0, Number(c.distanceAhead_m || 0)),
+          radius: Math.round(Number(c.radius_m || 100)),
+          dir: c.direction || 'left',
+          plainName: c.plainName || getPlainEnglishCurveName(c.radius_m, c.direction),
+          safeSpeed: c.safeSpeedKmh || Math.round(3.6 * Math.sqrt((c.radius_m || 100) * 9.81 * 0.22)),
+        }))
+        .filter((c) => c.dist <= 1500);
+    }
+    // Fallback extraction from lookAhead (next 1500m)
+    const list = [];
+    if (Array.isArray(lookAhead) && lookAhead.length > 2) {
+      let inCluster = false;
+      let minR = 9999;
+      let apexPt = null;
+      for (let i = 0; i < lookAhead.length; i++) {
+        const pt = lookAhead[i];
+        const d = pt.distanceAhead_m || 0;
+        if (d > 1500) break;
+        const r = pt.radius_m;
+        const dir = pt.direction || 'straight';
+        if (typeof r === 'number' && r < 250 && (dir === 'left' || dir === 'right')) {
+          if (!inCluster) {
+            inCluster = true;
+            minR = r;
+            apexPt = { pt, d, r, dir };
+          } else if (r < minR) {
+            minR = r;
+            apexPt = { pt, d, r, dir };
+          }
+        } else {
+          if (inCluster && apexPt) {
+            list.push({
+              dist: Math.round(apexPt.d * 10) / 10,
+              radius: Math.round(minR),
+              dir: apexPt.dir,
+              plainName: getPlainEnglishCurveName(minR, apexPt.dir),
+              safeSpeed: Math.round(3.6 * Math.sqrt(minR * 9.81 * 0.22)),
+            });
+            inCluster = false;
+            minR = 9999;
+            apexPt = null;
+            if (list.length >= 4) break;
+          }
+        }
+      }
+      if (inCluster && apexPt && list.length < 4) {
+        list.push({
+          dist: Math.round(apexPt.d * 10) / 10,
+          radius: Math.round(minR),
+          dir: apexPt.dir,
+          plainName: getPlainEnglishCurveName(minR, apexPt.dir),
+          safeSpeed: Math.round(3.6 * Math.sqrt(minR * 9.81 * 0.22)),
         });
       }
     }
+    return list;
+  }, [gisState?.upcomingCurves, lookAhead]);
+
+  // 2. Continuous Road Ribbon Deflection y(d) at any distance d (0..1500m)
+  // Left curves bend UP (smaller y, towards driver's left), Right curves bend DOWN (larger y, towards driver's right)
+  // Proportional to sharpness (radius R)
+  const getRoadYAt = useCallback((d) => {
+    let totDy = 0;
+    for (const c of curveMarkers) {
+      const L = 85; // Curve influence half-width in meters
+      const distDiff = Math.abs(d - c.dist);
+      if (distDiff < L) {
+        // Sharper curves (e.g. R=44m) deflect up to ~25px; gentle bends (R=220m) deflect ~10px
+        const defl = Math.max(9, Math.min(25, 25 * Math.pow(50 / Math.max(25, c.radius), 0.62)));
+        const sign = c.dir === 'left' ? -1 : 1;
+        totDy += sign * defl * 0.5 * (1 + Math.cos((Math.PI * distDiff) / L));
+      }
+    }
+    totDy = Math.max(-27, Math.min(27, totDy));
+    return baselineY + totDy;
+  }, [curveMarkers]);
+
+  // 3. Sample Road Ribbon Points along 0..1500m
+  const roadSamplePoints = useMemo(() => {
+    const pts = [];
+    const stepM = 25;
+    for (let d = 0; d <= 1500; d += stepM) {
+      const x = padL + (d / 1500) * availW;
+      const y = getRoadYAt(d);
+      pts.push({ d, x, y });
+    }
+    return pts;
+  }, [getRoadYAt]);
+
+  const roadPathD = useMemo(() => {
+    if (roadSamplePoints.length === 0) return `M ${padL},${baselineY} L ${padL + availW},${baselineY}`;
+    return 'M ' + roadSamplePoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ');
+  }, [roadSamplePoints]);
+
+  const shadedAreaD = useMemo(() => {
+    return `${roadPathD} L ${(padL + availW).toFixed(1)},${ticksY} L ${padL.toFixed(1)},${ticksY} Z`;
+  }, [roadPathD]);
+
+  // 4. Bus Stops within next 1.5 km
+  const stopsInSector = useMemo(() => {
+    const list = [];
+    for (const st of stops) {
+      const dAhead = st.corridor_chainage_m - currentChainageM;
+      if (dAhead >= 0 && dAhead <= 1500) {
+        const sx = padL + (dAhead / 1500) * availW;
+        const sy = getRoadYAt(dAhead);
+        list.push({
+          id: st.id,
+          name: st.shortName,
+          dist: dAhead,
+          x: sx,
+          y: sy,
+        });
+      }
+    }
+    return list;
+  }, [stops, currentChainageM, getRoadYAt]);
+
+  // 5. Staggered Pin Positioning
+  const pins = useMemo(() => {
+    const list = [];
+    for (const cm of curveMarkers) {
+      const cx = padL + Math.min(1, Math.max(0, cm.dist / 1500)) * availW;
+      const cy = getRoadYAt(cm.dist);
+      const arrow = cm.dir === 'left' ? '↰' : cm.dir === 'right' ? '↱' : '';
+      const label = `${arrow} ${cm.plainName} · ${Math.round(cm.dist)}m · Safe: ${cm.safeSpeed} km/h`;
+      const color = cm.radius < 45 ? '#dc2626' : cm.radius < 100 ? '#d97706' : '#15803d';
+      list.push({
+        type: 'curve',
+        dist: cm.dist,
+        x: cx,
+        y: cy,
+        radius: cm.radius,
+        dir: cm.dir,
+        plainName: cm.plainName,
+        safeSpeed: cm.safeSpeed,
+        label,
+        color,
+        badgeW: Math.max(120, label.length * 5.4 + 16),
+      });
+    }
+    for (const sm of stopsInSector) {
+      const label = `🚏 ${sm.name} (${Math.round(sm.dist)}m)`;
+      list.push({
+        type: 'stop',
+        dist: sm.dist,
+        x: sm.x,
+        y: sm.y,
+        name: sm.name,
+        label,
+        color: '#0284c7',
+        badgeW: Math.max(88, label.length * 5.4 + 16),
+      });
+    }
+    list.sort((a, b) => a.x - b.x);
+
+    // Stagger badges: Tier A (y = 12), Tier B (y = 26)
+    let lastX = padL;
+    let lastTier = 'A';
+    return list.map((p) => {
+      let tier = 'A';
+      if (p.x - padL < 75) {
+        tier = 'B';
+      } else if (p.x - lastX < 110) {
+        tier = lastTier === 'A' ? 'B' : 'A';
+      } else {
+        tier = 'A';
+      }
+      lastX = p.x;
+      lastTier = tier;
+      const bW = p.badgeW;
+      const clampedX = Math.max(padL + bW / 2 - 6, Math.min(padL + availW - bW / 2 + 6, p.x));
+      return {
+        ...p,
+        badgeX: clampedX,
+        labelY: tier === 'A' ? 12 : 26,
+      };
+    });
+  }, [curveMarkers, stopsInSector, getRoadYAt]);
+
+  const curveCount = curveMarkers.length;
+  const stopCount = stopsInSector.length;
+  let lookAheadSummary = 'Straight level corridor ahead (no curves or stops in next 1.5 km)';
+  if (curveCount > 0 && stopCount > 0) {
+    lookAheadSummary = `${curveMarkers[0].plainName} in ${Math.round(curveMarkers[0].dist)} m (Safe: ${curveMarkers[0].safeSpeed} km/h) · ${stopsInSector[0].name} in ${Math.round(stopsInSector[0].dist)} m`;
+  } else if (curveCount > 0) {
+    lookAheadSummary = `${curveMarkers[0].plainName} in ${Math.round(curveMarkers[0].dist)} m · Safe: ${curveMarkers[0].safeSpeed} km/h (${curveCount} curves in sector)`;
+  } else if (stopCount > 0) {
+    lookAheadSummary = `Bus stop: ${stopsInSector[0].name} in ${Math.round(stopsInSector[0].dist)} m`;
   }
 
-  const getDotColor = (r) => {
-    if (r < 35) return 'var(--cvs-status-red)';
-    if (r < 80) return 'var(--cvs-status-amber)';
-    return 'var(--cvs-status-green)';
-  };
-
   return (
-    <div style={{ borderRadius: 'var(--radius-sm)', backgroundColor: '#FFFFFF', border: '1px solid var(--cvs-border)', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: '0.70rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
-          500 m Route Look-Ahead
-        </span>
-        <span style={{ fontSize: '0.64rem', color: 'var(--cvs-text-muted)' }}>
-          {curveMarkers.length > 0 ? `${curveMarkers.length} curve${curveMarkers.length > 1 ? 's' : ''} detected` : 'Straight corridor ahead'}
-        </span>
+    <div
+      className="cvs-card"
+      style={{
+        padding: '14px 18px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px',
+        marginBottom: '14px',
+        backgroundColor: '#FFFFFF',
+        border: '1px solid var(--cvs-border)',
+        borderRadius: 'var(--radius-md)',
+      }}
+    >
+      {/* 1. TOP SECTION — Corridor Station Journey (Jammu General Bus Stand -> Srinagar TRC) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+              Station Journey:
+            </span>
+            <span style={{ fontSize: '0.80rem', fontWeight: 600, color: '#15803d' }}>
+              {prevStop.shortName} → {nextStop.shortName}
+            </span>
+            <span className="cvs-badge cvs-badge-blue" style={{ fontSize: '0.64rem', padding: '2px 8px' }}>
+              Next Stop: {nextStop.shortName} in {distToNextStr} (ETA ~{etaMin} min)
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--cvs-text-muted)', fontFamily: 'ui-monospace, monospace', fontWeight: 600 }}>
+              {(currentChainageM / 1000).toFixed(1)} km / {totalCorridorKm} km ({Math.min(100, Math.round((currentChainageM / totalCorridorM) * 100))}%)
+            </span>
+            {isLive ? (
+              hasValidLiveGps ? (
+                <span className="cvs-badge cvs-badge-blue" style={{ fontSize: '0.62rem' }}>
+                  Live GPS (ESP32)
+                </span>
+              ) : (
+                <span
+                  className="cvs-badge"
+                  style={{
+                    backgroundColor: '#fef3c7',
+                    color: '#92400e',
+                    border: '1px solid #fde68a',
+                    fontSize: '0.62rem',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <span style={{ width: '5px', height: '5px', borderRadius: '50%', backgroundColor: '#f59e0b', display: 'inline-block' }} />
+                  Hardware Connected (Indoor) · Seeded Corridor Active
+                </span>
+              )
+            ) : (
+              <span className="cvs-badge cvs-badge-neutral" style={{ fontSize: '0.62rem' }}>
+                Simulated NH-44
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Stepper Timeline SVG */}
+        <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+          <svg viewBox={`0 0 ${stepSvgW} ${stepSvgH}`} style={{ width: '100%', minWidth: '1200px', height: 'auto', display: 'block', backgroundColor: '#FFFFFF' }}>
+            {/* Base timeline track */}
+            <line x1={padL} y1={trackY} x2={padL + availW} y2={trackY} stroke="#e2e8f0" strokeWidth="4" strokeLinecap="round" />
+
+            {/* Filled green progress line up to current bus position */}
+            <line x1={padL} y1={trackY} x2={Math.max(padL, Math.min(padL + availW, xBus))} y2={trackY} stroke="#15803d" strokeWidth="4" strokeLinecap="round" />
+
+            {/* Stop nodes */}
+            {stops.map((st, i) => {
+              const sx = stopXs[i];
+              const isPassed = i < nextStopIdx;
+              const isNext = i === nextStopIdx;
+              const isUpcoming = i > nextStopIdx;
+              const kmStr = st.km != null ? st.km : (st.corridor_chainage_m != null ? (st.corridor_chainage_m / 1000).toFixed(1) : '0');
+
+              return (
+                <g key={st.id}>
+                  {isPassed && (
+                    <>
+                      <circle cx={sx} cy={trackY} r="9" fill="#15803d" stroke="#ffffff" strokeWidth="2" />
+                      <path d={`M ${sx - 3} ${trackY} L ${sx - 0.5} ${trackY + 2.5} L ${sx + 3.5} ${trackY - 2.5}`} fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                      <text x={sx} y={trackY + 18} fill="#15803d" fontSize="10" fontWeight="700" textAnchor="middle" fontFamily="sans-serif">
+                        {st.shortName}
+                      </text>
+                      <text x={sx} y={trackY + 30} fill="#64748b" fontSize="9" textAnchor="middle" fontFamily="sans-serif">
+                        {kmStr} km
+                      </text>
+                    </>
+                  )}
+
+                  {isNext && (
+                    <>
+                      <circle cx={sx} cy={trackY} r="16" fill="rgba(234, 88, 12, 0.16)" stroke="#ea580c" strokeWidth="1.5" strokeDasharray="3 2" />
+                      <circle cx={sx} cy={trackY} r="10" fill="#ea580c" stroke="#ffffff" strokeWidth="2" />
+                      <circle cx={sx} cy={trackY} r="3" fill="#ffffff" />
+                      <text x={sx} y={trackY + 18} fill="#0f172a" fontSize="10.5" fontWeight="800" textAnchor="middle" fontFamily="sans-serif">
+                        {st.shortName}
+                      </text>
+                      <g transform={`translate(${sx}, ${trackY + 28})`}>
+                        <rect x="-48" y="0" width="96" height="15" rx="3" fill="#ffedd5" stroke="#fdba74" strokeWidth="0.8" />
+                        <text x="0" y="11" fill="#c2410c" fontSize="8.5" fontWeight="700" textAnchor="middle" fontFamily="sans-serif">
+                          NEXT · {distToNextStr} · ~{etaMin}m
+                        </text>
+                      </g>
+                    </>
+                  )}
+
+                  {isUpcoming && (
+                    <>
+                      <circle cx={sx} cy={trackY} r="7" fill="#f8fafc" stroke="#94a3b8" strokeWidth="2" />
+                      <circle cx={sx} cy={trackY} r="2" fill="#94a3b8" />
+                      <text x={sx} y={trackY + 18} fill="#64748b" fontSize="10" fontWeight="500" textAnchor="middle" fontFamily="sans-serif">
+                        {st.shortName}
+                      </text>
+                      <text x={sx} y={trackY + 30} fill="#94a3b8" fontSize="9" textAnchor="middle" fontFamily="sans-serif">
+                        {kmStr} km
+                      </text>
+                    </>
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Current Bus Marker on Timeline */}
+            <circle cx={xBus} cy={trackY} r="6" fill="#15803d" stroke="#ffffff" strokeWidth="2" />
+
+            {/* Floating Bus Pill above timeline */}
+            <g transform={`translate(${busPillX}, 14)`}>
+              <rect x={-busPillW / 2} y={-busPillH / 2} width={busPillW} height={busPillH} rx="5" fill="#0f172a" stroke="#10b981" strokeWidth="1.5" />
+              <polygon points="-4,10 4,10 0,15" fill="#0f172a" />
+              <text x="0" y="3.5" fill="#ffffff" fontSize="9.5" fontWeight="700" textAnchor="middle" fontFamily="ui-monospace, monospace">
+                🚌 {currentBus?.registration || 'JK02-1234'} · {(currentChainageM / 1000).toFixed(1)} km
+              </text>
+            </g>
+          </svg>
+        </div>
       </div>
 
-      <div style={{ width: '100%', overflowX: 'auto' }}>
-        <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 'auto', display: 'block', backgroundColor: '#FFFFFF' }}>
-          {/* Thin horizontal base route line */}
-          <line x1={padL} y1={28} x2={padL + availW} y2={28} stroke="var(--cvs-border)" strokeWidth="2" strokeLinecap="round" />
+      {/* Divider */}
+      <div style={{ height: '1px', backgroundColor: 'var(--cvs-border)', width: '100%', margin: '2px 0' }} />
 
-          {/* Distance tick marks and readable 12px labels */}
-          {[0, 100, 200, 300, 400, 500].map((d) => {
-            const gx = padL + (d / 500) * availW;
-            return (
-              <g key={d}>
-                <line x1={gx} y1={24} x2={gx} y2={32} stroke="#94a3b8" strokeWidth="1" />
-                <text x={gx} y={48} fill="#64748b" fontSize="12" textAnchor="middle" fontFamily="sans-serif">
-                  {d}m
-                </text>
-              </g>
-            );
-          })}
+      {/* 2. BOTTOM SECTION — Visual Winding Curves & 1.5 km Sector Look-Ahead */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.80rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
+              Route Look-Ahead Sector (1.5 km)
+            </span>
+            <span className="cvs-badge cvs-badge-blue" style={{ fontSize: '0.64rem', padding: '2px 8px' }}>
+              {curveCount} Curve{curveCount === 1 ? '' : 's'} Ahead in Sector
+            </span>
+            {/* Plain-Language Slope Badge */}
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 8px',
+                borderRadius: '4px',
+                fontSize: '0.66rem',
+                fontWeight: 700,
+                backgroundColor: slopeBadge.bg,
+                color: slopeBadge.color,
+                border: `1px solid ${slopeBadge.border}`,
+              }}
+            >
+              <span>{slopeBadge.icon}</span>
+              <span>{slopeBadge.text}</span>
+              <span style={{ opacity: 0.8, fontWeight: 500, fontSize: '0.62rem' }}>
+                ({currentGrad != null ? `${(currentGrad * 100).toFixed(1)}%` : '0.0%'})
+              </span>
+            </span>
+            {/* Elevation difference */}
+            <span style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontFamily: 'ui-monospace, monospace' }}>
+              Elev: {Math.round(currentAlt)} m → {Math.round(endAlt)} m ({diffAlt >= 0 ? `+${Math.round(diffAlt)}` : Math.round(diffAlt)} m)
+            </span>
+          </div>
+          <span style={{ fontSize: '0.70rem', color: 'var(--cvs-text-muted)', fontWeight: 500 }}>
+            {lookAheadSummary}
+          </span>
+        </div>
 
-          {/* Bus position at 0m */}
-          <circle cx={padL} cy={28} r="5" fill="var(--cvs-status-green)" />
-          <text x={padL} y={15} fill="var(--cvs-status-green)" fontSize="10" fontWeight="bold" textAnchor="middle" fontFamily="sans-serif">
-            BUS
-          </text>
+        {/* Visual Winding Curve Road Ribbon SVG */}
+        <div style={{ width: '100%', overflowX: 'auto' }}>
+          <svg
+            viewBox={`0 0 ${rulerSvgW} ${rulerSvgH}`}
+            style={{ width: '100%', height: 'auto', maxHeight: '110px', display: 'block', backgroundColor: '#FFFFFF' }}
+          >
+            <defs>
+              <linearGradient id="sectorSlopeGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#0284c7" stopOpacity="0.20" />
+                <stop offset="100%" stopColor="#0284c7" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
 
-          {/* Curve dots along the line */}
-          {curveMarkers.map((cm, idx) => {
-            const color = getDotColor(cm.radius);
-            const arrow = cm.dir === 'left' ? '↰' : cm.dir === 'right' ? '↱' : '';
-            return (
-              <g key={idx}>
-                <circle cx={cm.x} cy={28} r="4.5" fill={color} stroke="#FFFFFF" strokeWidth="1.5" />
-                <text x={cm.x} y={15} fill="#1e293b" fontSize="12" fontWeight="600" textAnchor="middle" fontFamily="sans-serif">
-                  {arrow}R{Math.round(cm.radius)}m
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+            {/* Shaded elevation/slope area beneath the winding road */}
+            <path d={shadedAreaD} fill="url(#sectorSlopeGrad)" />
+
+            {/* Horizontal baseline ruler line for distance ticks */}
+            <line x1={padL} y1={ticksY} x2={padL + availW} y2={ticksY} stroke="#cbd5e1" strokeWidth="1.2" strokeLinecap="round" />
+
+            {/* Distance tick marks and labels at 0m, 250m, 500m, 1km, 1.5km */}
+            {[
+              { d: 0, label: '0m' },
+              { d: 250, label: '250m' },
+              { d: 500, label: '500m' },
+              { d: 1000, label: '1km' },
+              { d: 1500, label: '1.5km' },
+            ].map((tick) => {
+              const gx = padL + (tick.d / 1500) * availW;
+              return (
+                <g key={tick.label}>
+                  <line x1={gx} y1={ticksY - 3} x2={gx} y2={ticksY + 4} stroke="#94a3b8" strokeWidth="1" />
+                  <text x={gx} y={ticksTextY} fill="#64748b" fontSize="10" fontWeight="600" textAnchor="middle" fontFamily="sans-serif">
+                    {tick.label}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Road Ribbon Outer Shoulder */}
+            <path
+              d={roadPathD}
+              fill="none"
+              stroke="#64748b"
+              strokeWidth="18"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.35"
+            />
+
+            {/* Road Ribbon Asphalt Body */}
+            <path
+              d={roadPathD}
+              fill="none"
+              stroke="#1e293b"
+              strokeWidth="14"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {/* Dashed Center Lane Line */}
+            <path
+              d={roadPathD}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth="1.8"
+              strokeDasharray="6 5"
+              strokeLinecap="butt"
+            />
+
+            {/* Bus position at 0m on the road ribbon */}
+            {(() => {
+              const yBus = getRoadYAt(0);
+              return (
+                <g key="bus-start-node">
+                  <circle cx={padL} cy={yBus} r="6.5" fill="#15803d" stroke="#ffffff" strokeWidth="2" />
+                  <g transform={`translate(${padL}, ${Math.max(12, yBus - 18)})`}>
+                    <rect x="-18" y="-9" width="36" height="16" rx="3" fill="#15803d" />
+                    <text x="0" y="3" fill="#ffffff" fontSize="9.5" fontWeight="800" textAnchor="middle" fontFamily="sans-serif">
+                      BUS
+                    </text>
+                  </g>
+                </g>
+              );
+            })()}
+
+            {/* Directional Curve Markers and Bus Stops along the winding road with staggered plain-English badges */}
+            {pins.map((pin, idx) => {
+              if (pin.type === 'stop') {
+                return (
+                  <g key={`stop-pin-${idx}`}>
+                    {/* Stem line from road ribbon to badge */}
+                    <line
+                      x1={pin.x}
+                      y1={pin.y - 6}
+                      x2={pin.badgeX}
+                      y2={pin.labelY + 8}
+                      stroke="#0284c7"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                      strokeOpacity="0.8"
+                    />
+                    {/* Marker on road ribbon */}
+                    <circle cx={pin.x} cy={pin.y} r="5.5" fill="#0284c7" stroke="#FFFFFF" strokeWidth="2" />
+                    <circle cx={pin.x} cy={pin.y} r="2" fill="#FFFFFF" />
+                    {/* Stop callout badge */}
+                    <rect
+                      x={pin.badgeX - pin.badgeW / 2}
+                      y={pin.labelY - 7.5}
+                      width={pin.badgeW}
+                      height="15"
+                      rx="3"
+                      fill="#f0f9ff"
+                      stroke="#0284c7"
+                      strokeWidth="1.2"
+                    />
+                    <text
+                      x={pin.badgeX}
+                      y={pin.labelY + 3.5}
+                      fill="#0369a1"
+                      fontSize="8.8"
+                      fontWeight="700"
+                      textAnchor="middle"
+                      fontFamily="sans-serif"
+                    >
+                      {pin.label}
+                    </text>
+                  </g>
+                );
+              }
+
+              // Curve marker
+              return (
+                <g key={`curve-pin-${idx}`}>
+                  {/* Stem line from road ribbon to badge */}
+                  <line
+                    x1={pin.x}
+                    y1={pin.y - 5}
+                    x2={pin.badgeX}
+                    y2={pin.labelY + 8}
+                    stroke={pin.color}
+                    strokeWidth="1"
+                    strokeDasharray="2 2"
+                    strokeOpacity="0.75"
+                  />
+                  {/* Marker on road ribbon */}
+                  <circle cx={pin.x} cy={pin.y} r="5" fill={pin.color} stroke="#FFFFFF" strokeWidth="1.5" />
+                  {/* Plain-English Curve badge */}
+                  <rect
+                    x={pin.badgeX - pin.badgeW / 2}
+                    y={pin.labelY - 7.5}
+                    width={pin.badgeW}
+                    height="15"
+                    rx="3"
+                    fill="#ffffff"
+                    stroke={pin.color}
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x={pin.badgeX}
+                    y={pin.labelY + 3.5}
+                    fill="#0f172a"
+                    fontSize="8.8"
+                    fontWeight="700"
+                    textAnchor="middle"
+                    fontFamily="sans-serif"
+                  >
+                    {pin.label}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
     </div>
   );
@@ -268,7 +853,7 @@ export function EarMarLiveChart({ history, earThreshold = 0.21, marThreshold = 0
             fill="var(--cvs-text-muted)"
             fontWeight="600"
           >
-            No face detected
+            No Face Detected
           </text>
         ) : (
           <>
@@ -356,14 +941,14 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
 
   // Playback & Monitoring State (3 independent simultaneous panel video sources)
   const [isMonitoringActive, setIsMonitoringActive] = useState(true);
-  const [driverVideoSource, setDriverVideoSource] = useState('/demo/driver/real_driver_cabin_trip.mp4');
+  const [driverVideoSource, setDriverVideoSource] = useState('/demo/driver/kerala_bus_driver_01.mp4');
   const [passengerVideoSource, setPassengerVideoSource] = useState('/demo/passenger/ac_coach_seated.mp4');
   const [roadVideoSource, setRoadVideoSource] = useState('/demo/road/winding_curves.mp4');
 
-  // Video Fit Mode per Panel ('contain' = Fit, 'cover' = Fill; default 'contain')
+  // Video Fit Mode per Panel ('contain' = Fit, 'cover' = Fill; default 'cover' for portrait clips; Fit stays available)
   const [fitModes, setFitModes] = useState({
     DRIVER: 'contain',
-    PASSENGER: 'contain',
+    PASSENGER: 'cover', // Default to Fill (cover) for portrait clips; Fit stays available
     ROAD: 'contain',
   });
 
@@ -387,18 +972,20 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
   // Video Load / Decode Error States
   const [driverVideoError, setDriverVideoError] = useState(null);
   const [passengerVideoError, setPassengerVideoError] = useState(null);
-  const [roadVideoError, setRoadVideoError] = useState(null);
 
   // Passenger detector outputs (MediaPipe efficientdet_lite0)
   const [passengerDetections, setPassengerDetections] = useState([]);
   const [passengerCount, setPassengerCount] = useState(0);
   const [passengerDetectorUnavailable, setPassengerDetectorUnavailable] = useState(false);
+  const [passengerDetectorReason, setPassengerDetectorReason] = useState(null);
   const [incidentTrackerResult, setIncidentTrackerResult] = useState(null);
   const [activePassengerIncident, setActivePassengerIncident] = useState(null);
 
   // Vision & Sensor Live State
   const [visionMetrics, setVisionMetrics] = useState(visionEngine.getMetrics());
   const [sensorState, setSensorState] = useState(sensorEngine.getState());
+  const sensorStateRef = useRef(sensorState);
+  sensorStateRef.current = sensorState;
   const [gisState, setGisState] = useState(null);
   const [isSimulatedOverspeed, setIsSimulatedOverspeed] = useState(false);
   const [scriptedOverspeed, setScriptedOverspeed] = useState(false);
@@ -414,20 +1001,78 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
   const passengerPanelRef = useRef(null);
   const roadPanelRef = useRef(null);
 
-  // DOM Refs for each of the three simultaneous video elements
+  // DOM Refs for active video elements
   const driverVideoRef = useRef(null);
   const driverCanvasRef = useRef(null);
   const passengerVideoRef = useRef(null);
   const passengerCanvasRef = useRef(null);
-  const roadVideoRef = useRef(null);
-  const roadCanvasRef = useRef(null);
   const loggedGisErrors = useRef(new Set());
   const passengerCountBufferRef = useRef([]); // Rolling samples buffer for passenger count smoothing (2.5s window)
+
+  // Ambient backdrop video refs for Fit (contain) mode
+  const driverBackdropVideoRef = useRef(null);
+  const passengerBackdropVideoRef = useRef(null);
+
+  // Inference mutex locks and FPS throttling refs to prevent main-thread hang
+  const isDriverInferringRef = useRef(false);
+  const lastDriverInferenceTimeRef = useRef(0);
+  const isSaloonInferringRef = useRef(false);
+  const lastSaloonInferenceTimeRef = useRef(0);
+
+  // Mutable refs to decouple high-frequency state updates from effect teardown/restart
+  const passengerDetectionsRef = useRef([]);
+  const incidentTrackerResultRef = useRef(null);
+  const activePassengerIncidentRef = useRef(null);
+  const thresholdsRef = useRef(snapshot?.thresholds);
+  const currentSpeedRef = useRef(0);
+  const safeSpeedRef = useRef(0);
+  const currentBusRef = useRef(currentBus);
+  const visionMetricsRef = useRef(visionMetrics);
+
+  // Synchronize mutable refs on every render
+  passengerDetectionsRef.current = passengerDetections;
+  incidentTrackerResultRef.current = incidentTrackerResult;
+  activePassengerIncidentRef.current = activePassengerIncident;
+  thresholdsRef.current = snapshot?.thresholds;
+  currentBusRef.current = currentBus;
+  visionMetricsRef.current = visionMetrics;
+
+  // Stagger heavy AI model initialization (0 ms Driver vision, 500 ms Saloon detector, 1000 ms MobileNetV3 ONNX)
+  useEffect(() => {
+    let tPassenger = null;
+    let tOnnx = null;
+
+    if (!visionEngine.modelsLoaded && !visionEngine.isLoadingModels) {
+      visionEngine.loadDriverVision?.().catch(() => {});
+      tPassenger = setTimeout(() => {
+        visionEngine.loadPassengerVision?.().catch(() => {});
+      }, 500);
+      tOnnx = setTimeout(() => {
+        visionEngine.loadOnnxClassifier?.().catch(() => {});
+      }, 1000);
+    }
+
+    return () => {
+      if (tPassenger) clearTimeout(tPassenger);
+      if (tOnnx) clearTimeout(tOnnx);
+      if (driverBackdropVideoRef.current) {
+        try {
+          driverBackdropVideoRef.current.pause();
+          driverBackdropVideoRef.current.removeAttribute('src');
+        } catch (_) {}
+      }
+      if (passengerBackdropVideoRef.current) {
+        try {
+          passengerBackdropVideoRef.current.pause();
+          passengerBackdropVideoRef.current.removeAttribute('src');
+        } catch (_) {}
+      }
+    };
+  }, []);
 
   // Hidden file inputs for "Add video from computer..." (URL.createObjectURL)
   const driverFileInputRef = useRef(null);
   const passengerFileInputRef = useRef(null);
-  const roadFileInputRef = useRef(null);
   const activeObjectUrlsRef = useRef(new Set());
 
   // Cleanup object URLs on unmount to prevent memory leaks
@@ -468,6 +1113,13 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
     };
   }, []);
 
+  // Synchronize dynamic thresholds and eyewear resilience feature toggles to visionEngine
+  useEffect(() => {
+    if (snapshot?.thresholds) {
+      visionEngine.setThresholds(snapshot.thresholds);
+    }
+  }, [snapshot?.thresholds]);
+
   // Local file selection via URL.createObjectURL (in-memory, not uploaded or saved)
   const handleLocalFileSelect = (panelKey, e) => {
     const file = e.target.files?.[0];
@@ -497,12 +1149,10 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
     if (val === '__ADD_LOCAL_FILE__') {
       if (panelKey === 'DRIVER') driverFileInputRef.current?.click();
       else if (panelKey === 'PASSENGER') passengerFileInputRef.current?.click();
-      else if (panelKey === 'ROAD') roadFileInputRef.current?.click();
       return;
     }
     if (panelKey === 'DRIVER') setDriverVideoSource(val);
     else if (panelKey === 'PASSENGER') setPassengerVideoSource(val);
-    else if (panelKey === 'ROAD') setRoadVideoSource(val);
   };
 
   const getPanelOptions = (panelKey) => {
@@ -510,7 +1160,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
     const custom = customClips[panelKey] || [];
     if (panelKey === 'DRIVER') {
       const list = (cfg.driver || []).map((item) => ({
-        label: `👤 ${item.label}`,
+        label: item.label.startsWith('🚌') || item.label.startsWith('👤') ? item.label : `👤 ${item.label}`,
         value: `/demo/driver/${item.file}`,
       }));
       return [
@@ -634,21 +1284,39 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
   const isPassengerOvercrowded = passengerCount !== null && passengerCount > busCap;
   const occupancyPercent = passengerCount !== null ? Math.min(100, Math.round((passengerCount / busCap) * 100)) : 0;
 
+  // Strictly select the nearest curve ahead (distance > 0)
+  const nearestAhead = gisState?.nearestCurveAhead || (
+    gisState?.distanceToCurve > 0 && gisState?.curveRadius != null
+      ? { distanceToCurve: gisState.distanceToCurve, curveRadius: gisState.curveRadius, curveDirection: gisState.curveDirection }
+      : (Array.isArray(gisState?.upcomingCurves) && gisState.upcomingCurves.length > 0
+        ? { distanceToCurve: gisState.upcomingCurves[0].distanceAhead_m, curveRadius: gisState.upcomingCurves[0].radius_m, curveDirection: gisState.upcomingCurves[0].direction }
+        : null)
+  );
+
   // Derived Road Status (Physics formula: v_safe = 3.6 * sqrt(R * g * (e + f)))
-  const gisAvailable = gisState != null && gisState.curveRadius != null;
-  const curveRadius = gisAvailable ? Math.round(gisState.curveRadius) : null;
-  const curveDist = gisAvailable && gisState.distanceToCurve != null ? Math.round(gisState.distanceToCurve) : null;
-  const curveDirection = gisState?.curveDirection || 'straight';
+  const gisAvailable = gisState != null && (gisState.curveRadius != null || nearestAhead != null);
+  const lookAheadData = gisState?.lookAhead || [];
+
+  const curveRadius = nearestAhead != null && nearestAhead.curveRadius != null
+    ? Math.round(nearestAhead.curveRadius)
+    : (gisState?.curveRadius != null ? Math.round(gisState.curveRadius) : null);
+  const curveDist = nearestAhead != null && nearestAhead.distanceToCurve > 0
+    ? Math.round(nearestAhead.distanceToCurve)
+    : null;
+  const curveDirection = nearestAhead?.curveDirection || gisState?.curveDirection || 'straight';
   const curveGradient = gisState?.gradient != null ? gisState.gradient : 0;
   const currentAltitude = gisState?.altitude_m != null ? Math.round(gisState.altitude_m) : null;
-  const lookAheadData = gisState?.lookAhead || [];
-  const safeSpeed = gisState?.safeSpeedKmh != null ? Math.round(gisState.safeSpeedKmh) : null;
+  const safeSpeed = gisState?.safeSpeedKmh != null
+    ? Math.round(gisState.safeSpeedKmh)
+    : (curveRadius != null ? Math.round(3.6 * Math.sqrt(curveRadius * 9.81 * 0.22)) : null);
   const warningDist = gisState?.warningDistance != null ? Math.round(gisState.warningDistance) : null;
-  // Determine whether a curve is ahead within 500m (Item 1 edge case)
+
+  // Determine whether a curve is ahead within sector (strictly distance > 0)
   const hasCurveAhead = Boolean(
     gisAvailable &&
     curveDist != null &&
-    curveDist <= 500 &&
+    curveDist > 0 &&
+    curveDist <= 1500 &&
     curveRadius != null &&
     (curveDirection === 'left' || curveDirection === 'right' || curveRadius < 300)
   );
@@ -660,6 +1328,8 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
   const currentSpeed = isSimulatedOverspeed
     ? Math.round((safeSpeed || 30) + 16)
     : (sensorState.speedKmh || compliantSimSpeed);
+  currentSpeedRef.current = currentSpeed;
+  safeSpeedRef.current = safeSpeed;
 
   // Speed Margin: safe minus current (Item 1)
   const speedMargin = (safeSpeed != null && currentSpeed != null) ? (safeSpeed - currentSpeed) : null;
@@ -693,6 +1363,53 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
 
   const isOverspeed = roadRiskTier === 'HIGH';
   const roadRiskLevel = roadRiskTier === 'HIGH' ? 'High' : roadRiskTier === 'MEDIUM' ? 'Medium' : roadRiskTier === 'LOW' ? 'Low' : 'n/a';
+
+  // Live GPS Telematics Readouts & Freshness (ESP32 + NEO-6M Receiver)
+  const liveGps = snapshot?.liveGps || null;
+  let liveGpsAge = null;
+  if (liveGps?.received_at) {
+    const epoch = new Date(liveGps.received_at).getTime();
+    if (!isNaN(epoch)) {
+      liveGpsAge = Math.max(0, Math.round((Date.now() - epoch) / 1000));
+    }
+  }
+  const hasValidLiveGps = snapshot?.positionSource === 'LIVE' && isValidGpsFix(liveGps);
+  const isLiveGpsWeak = Boolean(
+    !liveGps?.fix || (liveGpsAge != null && liveGpsAge > 5)
+  );
+
+  // Corridor Snap Status Check (Tolerance: 150m on-corridor, up to 15km for Jammu regional feeder)
+  const snapDist = useMemo(() => {
+    if (hasValidLiveGps && liveGps && liveGps.lat != null && liveGps.lon != null) {
+      return gisEngine.getSnapDistance(liveGps.lat, liveGps.lon);
+    }
+    return 0;
+  }, [hasValidLiveGps, liveGps]);
+
+  const isOnCorridor = hasValidLiveGps ? (snapDist != null && snapDist <= 15000) : true;
+
+  // Handle Scrubber Progress along 319 km Corridor (Jammu General Bus Stand -> Srinagar TRC)
+  const handleScrubProgress = useCallback((scrubData) => {
+    if (!scrubData || !gisEngine.isReady()) return;
+    const { lat, lon, heading, speed } = scrubData;
+    const effectiveSpeed = isSimulatedOverspeed
+      ? (gisState?.safeSpeedKmh ? Math.round(gisState.safeSpeedKmh + 16) : 55)
+      : (speed || currentSpeed || 38);
+
+    const res = gisEngine.evaluateUpcomingRoad(lat, lon, effectiveSpeed, heading || 0, 'SIMULATION');
+    setGisState(res);
+    arbitrationEngine.ingestGisEvaluation(res);
+    const updated = {
+      ...sensorStateRef.current,
+      lat,
+      lon,
+      heading: heading || 0,
+      speedKmh: effectiveSpeed,
+      distM: scrubData.distM != null ? scrubData.distM : res?.currentChainageM,
+    };
+    sensorStateRef.current = updated;
+    setSensorState(updated);
+  }, [isSimulatedOverspeed, gisState?.safeSpeedKmh, currentSpeed]);
 
   // 1. Initialize Engines & Alarm Listeners
   useEffect(() => {
@@ -799,9 +1516,15 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
         } else if (normType.toLowerCase().includes('passenger') || normType.toLowerCase().includes('crowd')) {
           snapshot = captureVideoSnapshot(passengerVideoRef.current);
         } else if (normType.toLowerCase().includes('curve') || normType.toLowerCase().includes('speed')) {
-          snapshot = captureVideoSnapshot(roadVideoRef.current);
+          snapshot = captureVideoSnapshot(driverVideoRef.current);
         }
       }
+
+      const eventLat = sensorState?.lat ?? (hasValidLiveGps ? liveGps?.lat : 32.7315);
+      const eventLon = sensorState?.lon ?? (hasValidLiveGps ? liveGps?.lon : 74.8645);
+      const eventLocation = gisEngine?.formatLocation
+        ? gisEngine.formatLocation(eventLat, eventLon)
+        : formatCorridorLocation(eventLat, eventLon);
 
       fleetStore.addEvent({
         bus: currentBus.registration,
@@ -809,7 +1532,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
         source: eventSource,
         type: normType,
         severity: normSev,
-        location: `Corridor Milestone (33.084°N, 75.326°E)`,
+        location: eventLocation,
         speedActual: rec.speed_actual || sensorState.speedKmh || 38,
         speedSafe: rec.speed_safe || safeSpeed || 30,
         ear: visionMetrics.ear,
@@ -822,17 +1545,22 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
       });
     });
 
-    // GIS evaluation loop (Patnitop corridor) — reads only from evaluateUpcomingRoad
+    // GIS evaluation loop (Jammu General Bus Stand -> Srinagar TRC corridor) — reads only from evaluateUpcomingRoad
     const runGisEvaluation = (speedOverride = null) => {
       if (!gisEngine.isReady()) return;
       try {
-        const lat = sensorState.lat || 33.08415;
-        const lon = sensorState.lon || 75.32612;
-        const heading = sensorState.heading || 80;
-        const sensorMode = sensorState.sensorMode || 'SIMULATION';
-        const baseSpeed = currentBus.speed || 38;
+        const isLive = snapshot?.positionSource === 'LIVE';
+        const hasLiveFix = isLive && isValidGpsFix(snapshot?.liveGps);
+        const curSensor = sensorStateRef.current || sensorState;
+        const lat = hasLiveFix ? snapshot.liveGps.lat : (curSensor?.lat || 32.7315);
+        const lon = hasLiveFix ? snapshot.liveGps.lon : (curSensor?.lon || 74.8645);
+        const heading = hasLiveFix && snapshot?.liveGps?.course != null ? snapshot.liveGps.course : (curSensor?.heading || 0);
+        const sensorMode = hasLiveFix ? 'LIVE' : (curSensor?.sensorMode || 'SIMULATION');
+        const baseSpeed = hasLiveFix && snapshot?.liveGps?.speed_kmh != null
+          ? snapshot.liveGps.speed_kmh
+          : (currentBus.speed || 38);
 
-        // In simulation, follow the safe limit near curves unless simulate overspeed is active
+        // In simulation or indoor fallback, follow the safe limit near curves unless simulate overspeed is active
         const safeLimit = gisState?.safeSpeedKmh;
         const distAhead = gisState?.distanceToCurve;
         const warnDist = gisState?.warningDistance || 50;
@@ -843,7 +1571,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
           ? speedOverride
           : isSimulatedOverspeed
           ? Math.round((safeLimit || 33) + 16)
-          : (sensorState.speedKmh || compliantSpeed);
+          : (hasLiveFix && snapshot?.liveGps?.speed_kmh != null ? snapshot.liveGps.speed_kmh : (curSensor?.speedKmh || compliantSpeed));
 
         const res = gisEngine.evaluateUpcomingRoad(lat, lon, effectiveSpeed, heading, sensorMode);
         setGisState(res);
@@ -961,25 +1689,6 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
     }
   }, [passengerVideoSource]);
 
-  // 4. Road Windshield Video Player Binding
-  useEffect(() => {
-    const v = roadVideoRef.current;
-    if (!v) return;
-
-    if (!isMonitoringActive) {
-      v.pause();
-      return;
-    }
-
-    v.src = roadVideoSource;
-    v.loop = true;
-    v.muted = true;
-    v.playsInline = true;
-    v.play().catch((err) => {
-      console.warn('[LiveMonitoring] Road video playback error:', err);
-    });
-  }, [roadVideoSource, isMonitoringActive]);
-
   // 5. Driver Real-Time Canvas Overlay Renderer (with letterbox / pillarbox mapping)
   useEffect(() => {
     let animId;
@@ -988,7 +1697,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
       const video = driverVideoRef.current;
       if (canvas && video) {
         const w = canvas.clientWidth || 320;
-        const h = canvas.clientHeight || 170;
+        const h = canvas.clientHeight || 290;
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
           canvas.height = h;
@@ -1001,32 +1710,35 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
           ctx.rect(0, 0, w, h);
           ctx.clip();
 
-          const rect = getVideoDisplayRect(w, h, video.videoWidth || 640, video.videoHeight || 480, fitModes.DRIVER);
+          const rect = getVideoDisplayRect(w, h, video.videoWidth || 640, video.videoHeight || 480, fitModes.DRIVER, 0.22);
+          const metrics = visionMetricsRef.current || {};
 
           // Draw driver face bounding box when face is detected
-          if (visionMetrics.faceFound && visionMetrics.faceBox) {
-            const box = visionMetrics.faceBox;
+          if (metrics.faceFound && metrics.faceBox) {
+            const box = metrics.faceBox;
             const bx = rect.offsetX + box.x * rect.displayW;
             const by = rect.offsetY + box.y * rect.displayH;
             const bw = box.width * rect.displayW;
             const bh = box.height * rect.displayH;
 
             let strokeColor = '#2E7D5B';
-            if (visionMetrics.isDrowsy) strokeColor = '#C0392B';
-            else if (visionMetrics.isYawning || visionMetrics.isDistracted) strokeColor = '#D9962B';
-            else if (visionMetrics.phoneDetected) strokeColor = '#C0392B';
+            if (metrics.isDrowsy) strokeColor = '#C0392B';
+            else if (metrics.isYawning || metrics.isDistracted) strokeColor = '#D9962B';
+            else if (metrics.phoneDetected) strokeColor = '#C0392B';
 
             ctx.strokeStyle = strokeColor;
             ctx.lineWidth = 2;
             ctx.strokeRect(bx, by, bw, bh);
 
             // Label badge above or inside box (driven strictly by MediaPipe EAR/MAR)
-            const stateLabel = visionMetrics.isDrowsy
+            const stateLabel = metrics.isDrowsy
               ? 'Drowsy'
-              : visionMetrics.isYawning
+              : metrics.isYawning
               ? 'Yawning'
-              : visionMetrics.isDistracted
+              : metrics.isDistracted
               ? 'Distracted'
+              : (!metrics.eyesVisible || metrics.eyeState === 'Eyes Occluded')
+              ? 'Driver Tracked'
               : 'Driver Face';
             ctx.font = 'bold 9px monospace';
             const textW = ctx.measureText(stateLabel).width;
@@ -1034,32 +1746,32 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             ctx.fillRect(bx, Math.max(rect.offsetY, by - 14), textW + 6, 14);
             ctx.fillStyle = '#ffffff';
             ctx.fillText(stateLabel, bx + 3, Math.max(rect.offsetY + 10, by - 3));
-
-            // Phone Box if detected
-            if (visionMetrics.phoneDetected && visionMetrics.phoneBox) {
-              const pBox = visionMetrics.phoneBox;
-              const px = rect.offsetX + pBox.x * rect.displayW;
-              const py = rect.offsetY + pBox.y * rect.displayH;
-              const pw = pBox.width * rect.displayW;
-              const ph = pBox.height * rect.displayH;
-
-              ctx.strokeStyle = '#C0392B';
-              ctx.fillStyle = 'rgba(192, 57, 43, 0.25)';
-              ctx.fillRect(px, py, pw, ph);
-              ctx.strokeRect(px, py, pw, ph);
-
-              ctx.fillStyle = '#C0392B';
-              ctx.fillRect(px, Math.max(rect.offsetY, py - 14), 50, 14);
-              ctx.fillStyle = '#ffffff';
-              ctx.fillText('Phone', px + 3, Math.max(rect.offsetY + 10, py - 3));
-            }
-          } else if (!visionMetrics.faceFound && driverVideoSource !== 'NONE' && video.readyState >= 2) {
-            // Draw subtle "No face detected" watermark banner on canvas
+          } else if (!metrics.faceFound && driverVideoSource !== 'NONE' && video.readyState >= 2) {
+            // Draw subtle "No Face Detected" watermark banner on canvas
             ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-            ctx.fillRect(rect.offsetX + 8, rect.offsetY + 8, 114, 20);
+            ctx.fillRect(rect.offsetX + 8, rect.offsetY + 8, 140, 20);
             ctx.font = 'bold 10px monospace';
             ctx.fillStyle = '#94a3b8';
-            ctx.fillText('No face detected', rect.offsetX + 14, rect.offsetY + 22);
+            ctx.fillText('No Face Detected', rect.offsetX + 14, rect.offsetY + 22);
+          }
+
+          // Phone Box if detected (rendered independently of face detection state)
+          if (metrics.phoneDetected && metrics.phoneBox) {
+            const pBox = metrics.phoneBox;
+            const px = rect.offsetX + pBox.x * rect.displayW;
+            const py = rect.offsetY + pBox.y * rect.displayH;
+            const pw = pBox.width * rect.displayW;
+            const ph = pBox.height * rect.displayH;
+
+            ctx.strokeStyle = '#C0392B';
+            ctx.fillStyle = 'rgba(192, 57, 43, 0.25)';
+            ctx.fillRect(px, py, pw, ph);
+            ctx.strokeRect(px, py, pw, ph);
+
+            ctx.fillStyle = '#C0392B';
+            ctx.fillRect(px, Math.max(rect.offsetY, py - 14), 50, 14);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText('Phone', px + 3, Math.max(rect.offsetY + 10, py - 3));
           }
 
           ctx.restore();
@@ -1070,16 +1782,22 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
 
     animId = requestAnimationFrame(renderDriver);
     return () => cancelAnimationFrame(animId);
-  }, [driverVideoSource, visionMetrics, fitModes.DRIVER]);
+  }, [driverVideoSource, fitModes.DRIVER]);
 
-  // 6. Passenger Panel Detector & Canvas Overlay (MediaPipe EfficientDet-Lite0)
+  // 6. Passenger Panel Detector & Canvas Overlay (MediaPipe EfficientDet-Lite0 ~4 FPS with Mutex)
   useEffect(() => {
     let animId;
-    let lastDetectionTime = 0;
 
     const processPassengerFrame = (now) => {
       const v = passengerVideoRef.current;
       const canvas = passengerCanvasRef.current;
+
+      if (!isMonitoringActive) {
+        setPassengerDetectorUnavailable(true);
+        setPassengerDetectorReason('monitoring not started');
+        animId = requestAnimationFrame(processPassengerFrame);
+        return;
+      }
 
       if (passengerVideoSource === 'NONE' || passengerVideoError) {
         if (canvas) {
@@ -1091,94 +1809,102 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
       }
 
       if (v && !v.paused && v.readyState >= 2 && v.videoWidth > 0) {
-        // Run MediaPipe ObjectDetector at ~4 Hz (every 240ms) to conserve CPU/GPU
-        if (now - lastDetectionTime >= 240) {
-          lastDetectionTime = now;
-          const result = visionEngine.detectPassengers(v);
-          if (result) {
-            if (result.unavailable) {
-              setPassengerDetectorUnavailable(true);
-              setPassengerDetections([]);
-              passengerCountBufferRef.current = [];
-              setPassengerCount(0);
-            } else {
-              setPassengerDetectorUnavailable(false);
-              if (Array.isArray(result.detections)) {
-                setPassengerDetections(result.detections);
+        // Run MediaPipe ObjectDetector at ~4 FPS (every 250ms minimum interval) with mutex lock
+        if (now - lastSaloonInferenceTimeRef.current >= 250 && !isSaloonInferringRef.current) {
+          lastSaloonInferenceTimeRef.current = now;
+          isSaloonInferringRef.current = true;
+          try {
+            const result = visionEngine.detectPassengers(v);
+            if (result) {
+              if (result.unavailable) {
+                setPassengerDetectorUnavailable(true);
+                setPassengerDetectorReason(result.reason || (!isMonitoringActive ? 'monitoring not started' : 'load error'));
+                setPassengerDetections([]);
+                passengerCountBufferRef.current = [];
+                setPassengerCount(0);
+              } else {
+                setPassengerDetectorUnavailable(false);
+                setPassengerDetectorReason(null);
+                if (Array.isArray(result.detections)) {
+                  setPassengerDetections(result.detections);
+                  passengerDetectionsRef.current = result.detections;
 
-                // Rolling average filter over 2.5s window to stabilize person count against detection jitter
-                const rawCount = Number(result.count || 0);
-                passengerCountBufferRef.current.push({ count: rawCount, time: now });
-                const windowCutoff = now - 2500;
-                passengerCountBufferRef.current = passengerCountBufferRef.current.filter((s) => s.time >= windowCutoff);
-                const smoothedCount = passengerCountBufferRef.current.length > 0
-                  ? Math.round(passengerCountBufferRef.current.reduce((acc, s) => acc + s.count, 0) / passengerCountBufferRef.current.length)
-                  : rawCount;
-                setPassengerCount(smoothedCount);
+                  // Rolling average filter over 2.5s window to stabilize person count against detection jitter
+                  const rawCount = Number(result.count || 0);
+                  passengerCountBufferRef.current.push({ count: rawCount, time: now });
+                  const windowCutoff = now - 2500;
+                  passengerCountBufferRef.current = passengerCountBufferRef.current.filter((s) => s.time >= windowCutoff);
+                  const smoothedCount = passengerCountBufferRef.current.length > 0
+                    ? Math.round(passengerCountBufferRef.current.reduce((acc, s) => acc + s.count, 0) / passengerCountBufferRef.current.length)
+                    : rawCount;
+                  setPassengerCount(smoothedCount);
 
-                // Run passenger incident prototype analysis on detections
-                const currentThresholds = snapshot?.thresholds || {};
-                const trackingRes = passengerIncidentTracker.update(
-                  result.detections,
-                  v.currentTime ? Math.round(v.currentTime * 1000) : now,
-                  v.videoWidth || 640,
-                  v.videoHeight || 480,
-                  currentThresholds
-                );
-                setIncidentTrackerResult(trackingRes);
+                  // Run passenger incident prototype analysis on detections
+                  const curThresholds = thresholdsRef.current || {};
+                  const trackingRes = passengerIncidentTracker.update(
+                    result.detections,
+                    v.currentTime ? Math.round(v.currentTime * 1000) : now,
+                    v.videoWidth || 640,
+                    v.videoHeight || 480,
+                    curThresholds
+                  );
+                  setIncidentTrackerResult(trackingRes);
 
-                // Confirm an incident only if it persists for configurable window (default 1.4s) + 30s cooldown and enabled in Demo Controls
-                if (trackingRes.incidentConfirmed && snapshot?.thresholds?.enablePassengerIncidentDetection) {
-                  const incidentDetail = trackingRes.critA
-                    ? `Sudden torso tilt (${trackingRes.maxTiltDeg}°) / displacement (${trackingRes.maxDisplacement}px) detected in saloon.`
-                    : `Collective motion spike across ${trackingRes.spikeCount} passengers detected in saloon.`;
+                  // Confirm an incident only if it persists for configurable window (default 1.4s) + 30s cooldown and enabled in Demo Controls
+                  if (trackingRes.incidentConfirmed && curThresholds.enablePassengerIncidentDetection) {
+                    const incidentDetail = trackingRes.critA
+                      ? `Sudden torso tilt (${trackingRes.maxTiltDeg}°) / displacement (${trackingRes.maxDisplacement}px) detected in saloon.`
+                      : `Collective motion spike across ${trackingRes.spikeCount} passengers detected in saloon.`;
 
-                  const newIncident = {
-                    id: `pax-${Date.now().toString(36)}`,
-                    timestamp: new Date().toISOString(),
-                    source: 'Saloon CAM-03',
-                    type: 'Passenger incident (prototype - unvalidated)',
-                    severity: 'CRITICAL',
-                    details: incidentDetail,
-                  };
-                  setActivePassengerIncident(newIncident);
+                    const newIncident = {
+                      id: `pax-${Date.now().toString(36)}`,
+                      timestamp: new Date().toISOString(),
+                      source: 'Saloon CAM-03',
+                      type: 'Passenger incident (prototype - unvalidated)',
+                      severity: 'CRITICAL',
+                      details: incidentDetail,
+                    };
+                    setActivePassengerIncident(newIncident);
 
-                  // Spoken alert & in-cabin banner through alarmManager (Priority 2)
-                  alarmManager.triggerAlert({
-                    source: 'Saloon CAM-03',
-                    type: 'Passenger incident (prototype - unvalidated)',
-                    severity: 'CRITICAL',
-                    details: incidentDetail,
-                    customPhrase: 'Passenger incident detected in saloon.',
-                    isSimulated: false,
-                  });
+                    // Spoken alert & in-cabin banner through alarmManager (Priority 2)
+                    alarmManager.triggerAlert({
+                      source: 'Saloon CAM-03',
+                      type: 'Passenger incident (prototype - unvalidated)',
+                      severity: 'CRITICAL',
+                      details: incidentDetail,
+                      customPhrase: 'Passenger incident detected in saloon.',
+                      isSimulated: false,
+                    });
 
-                  const paxSnapshot = captureVideoSnapshot(passengerVideoRef.current);
+                    const paxSnapshot = captureVideoSnapshot(passengerVideoRef.current);
 
-                  // Add event to Events feed and Blackbox tamper-evident hash chain (does not change driver score)
-                  fleetStore.addEvent({
-                    bus: currentBus.registration,
-                    driver: currentBus.driverName,
-                    source: 'Saloon CAM-03',
-                    type: 'Passenger incident (prototype - unvalidated)',
-                    severity: 'CRITICAL',
-                    location: 'Saloon Cabin CAM-03',
-                    speedActual: currentSpeed || 38,
-                    speedSafe: safeSpeed || 30,
-                    evidenceSnapshot: paxSnapshot,
-                    details: incidentDetail,
-                    isSimulated: false,
-                  });
+                    // Add event to Events feed and Blackbox tamper-evident hash chain (does not change driver score)
+                    fleetStore.addEvent({
+                      bus: currentBusRef.current.registration,
+                      driver: currentBusRef.current.driverName,
+                      source: 'Saloon CAM-03',
+                      type: 'Passenger incident (prototype - unvalidated)',
+                      severity: 'CRITICAL',
+                      location: 'Saloon Cabin CAM-03',
+                      speedActual: currentSpeedRef.current || 38,
+                      speedSafe: safeSpeedRef.current || 30,
+                      evidenceSnapshot: paxSnapshot,
+                      details: incidentDetail,
+                      isSimulated: false,
+                    });
+                  }
                 }
               }
             }
+          } finally {
+            isSaloonInferringRef.current = false;
           }
         }
 
-        // Render detected person bounding boxes onto canvas mapped via getVideoDisplayRect
+        // Render detected person bounding boxes onto canvas mapped via getVideoDisplayRect with focalY = 0.35
         if (canvas) {
           const w = canvas.clientWidth || 320;
-          const h = canvas.clientHeight || 170;
+          const h = canvas.clientHeight || 290;
           if (canvas.width !== w || canvas.height !== h) {
             canvas.width = w;
             canvas.height = h;
@@ -1191,10 +1917,14 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             ctx.rect(0, 0, w, h);
             ctx.clip();
 
-            const rect = getVideoDisplayRect(w, h, v.videoWidth, v.videoHeight, fitModes.PASSENGER);
+            const rect = getVideoDisplayRect(w, h, v.videoWidth, v.videoHeight, fitModes.PASSENGER, 0.35);
+            const dets = passengerDetectionsRef.current || [];
 
-            if (passengerDetections.length > 0) {
-              passengerDetections.forEach((det) => {
+            if (dets.length > 0) {
+              const curTrackRes = incidentTrackerResultRef.current;
+              const isPaxIncidentActive = Boolean(thresholdsRef.current?.enablePassengerIncidentDetection);
+
+              dets.forEach((det) => {
                 const box = det.boundingBox;
                 if (!box) return;
                 const bx = rect.offsetX + box.originX * rect.scale;
@@ -1203,8 +1933,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                 const bh = box.height * rect.scale;
 
                 // Check if this detection belongs to an affected track (only if enabled)
-                const isPaxIncidentActive = Boolean(snapshot?.thresholds?.enablePassengerIncidentDetection);
-                const isAffected = isPaxIncidentActive && incidentTrackerResult?.affectedTracks?.some(
+                const isAffected = isPaxIncidentActive && curTrackRes?.affectedTracks?.some(
                   (t) => Math.hypot((t.cx - (box.originX + box.width / 2)), (t.cy - (box.originY + box.height / 2))) < 40
                 );
 
@@ -1229,8 +1958,8 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             }
 
             // Draw incident banner on saloon canvas overlay if active and enabled in Demo Controls
-            const isPaxEnabledForOverlay = Boolean(snapshot?.thresholds?.enablePassengerIncidentDetection);
-            if (isPaxEnabledForOverlay && (incidentTrackerResult?.incidentActive || activePassengerIncident)) {
+            const isPaxEnabledForOverlay = Boolean(thresholdsRef.current?.enablePassengerIncidentDetection);
+            if (isPaxEnabledForOverlay && (incidentTrackerResultRef.current?.incidentActive || activePassengerIncidentRef.current)) {
               const bannerText = 'Passenger incident (prototype - unvalidated): Motion spike / displacement';
               ctx.font = 'bold 9px monospace';
               const textW = ctx.measureText(bannerText).width;
@@ -1250,64 +1979,19 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
 
     animId = requestAnimationFrame(processPassengerFrame);
     return () => cancelAnimationFrame(animId);
-  }, [passengerDetections, passengerVideoSource, passengerVideoError, fitModes.PASSENGER, incidentTrackerResult, activePassengerIncident, snapshot?.thresholds, currentBus.registration, currentBus.driverName, currentSpeed, safeSpeed]);
-
-  // 7. Road Real-Time Canvas Overlay Renderer
-  useEffect(() => {
-    let animId;
-    const renderRoad = () => {
-      const canvas = roadCanvasRef.current;
-      const v = roadVideoRef.current;
-      if (canvas && v) {
-        const w = canvas.clientWidth || 320;
-        const h = canvas.clientHeight || 170;
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.clearRect(0, 0, w, h);
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, w, h);
-          ctx.clip();
-
-          const rect = getVideoDisplayRect(w, h, v.videoWidth || 640, v.videoHeight || 360, fitModes.ROAD);
-
-          // Road corridor guide mapped within video display rect
-          ctx.strokeStyle = 'rgba(6, 182, 212, 0.7)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 6]);
-          ctx.beginPath();
-          ctx.moveTo(rect.offsetX + rect.displayW * 0.15, rect.offsetY + rect.displayH);
-          ctx.lineTo(rect.offsetX + rect.displayW * 0.45, rect.offsetY + rect.displayH * 0.55);
-          ctx.moveTo(rect.offsetX + rect.displayW * 0.85, rect.offsetY + rect.displayH);
-          ctx.lineTo(rect.offsetX + rect.displayW * 0.55, rect.offsetY + rect.displayH * 0.55);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          ctx.restore();
-        }
-      }
-      animId = requestAnimationFrame(renderRoad);
-    };
-
-    animId = requestAnimationFrame(renderRoad);
-    return () => cancelAnimationFrame(animId);
-  }, [fitModes.ROAD]);
+  }, [passengerVideoSource, passengerVideoError, fitModes.PASSENGER, isMonitoringActive]);
 
   // Derived Driver Status (strictly driven by MediaPipe EAR / MAR / HeadPose geometry)
   let driverStatusText = 'Attentive';
   let driverStatusColor = 'var(--cvs-status-green)';
   if (!visionMetrics.faceFound) {
-    driverStatusText = 'No face detected';
+    driverStatusText = 'No Face Detected';
     driverStatusColor = 'var(--cvs-text-muted)';
-  } else if (visionMetrics.isDrowsy) {
-    driverStatusText = 'Drowsy';
-    driverStatusColor = 'var(--cvs-status-red)';
   } else if (visionMetrics.phoneDetected) {
     driverStatusText = 'Phone in Hand';
+    driverStatusColor = 'var(--cvs-status-red)';
+  } else if (visionMetrics.isDrowsy) {
+    driverStatusText = 'Drowsy';
     driverStatusColor = 'var(--cvs-status-red)';
   } else if (visionMetrics.isYawning) {
     driverStatusText = 'Yawning';
@@ -1315,6 +1999,9 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
   } else if (visionMetrics.isDistracted) {
     driverStatusText = 'Distracted';
     driverStatusColor = 'var(--cvs-status-amber)';
+  } else if (visionMetrics.eyeState === 'Eyes Occluded' || !visionMetrics.eyesVisible) {
+    driverStatusText = 'Driver Tracked';
+    driverStatusColor = 'var(--cvs-status-green)';
   }
 
   // Independent panel border flashing states
@@ -1617,19 +2304,66 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             style={{
               position: 'relative',
               width: '100%',
-              height: fullscreenPanel === 'DRIVER' ? 'calc(100vh - 360px)' : '170px',
-              minHeight: '170px',
+              height: fullscreenPanel === 'DRIVER' ? 'calc(100vh - 360px)' : '290px',
+              minHeight: '290px',
               backgroundColor: '#000000',
               borderRadius: 'var(--radius-sm)',
               overflow: 'hidden',
               transition: 'height 0.2s ease',
             }}
           >
+            {/* Ambient Blurred Backdrop for Fit (contain) Mode */}
+            {fitModes.DRIVER === 'contain' && driverVideoSource !== 'WEBCAM' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  overflow: 'hidden',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+                aria-hidden="true"
+              >
+                <video
+                  ref={driverBackdropVideoRef}
+                  src={driverVideoSource}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    filter: 'blur(20px) brightness(0.4)',
+                    transform: 'scale(1.15)',
+                    pointerEvents: 'none',
+                  }}
+                  playsInline
+                  muted
+                  loop
+                  autoPlay
+                  tabIndex={-1}
+                />
+              </div>
+            )}
             <video
               ref={driverVideoRef}
-              style={{ width: '100%', height: '100%', objectFit: fitModes.DRIVER, backgroundColor: '#000000' }}
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                width: '100%',
+                height: '100%',
+                objectFit: fitModes.DRIVER,
+                objectPosition: fitModes.DRIVER === 'cover' ? 'center 22%' : 'center center',
+                backgroundColor: fitModes.DRIVER === 'contain' ? 'transparent' : '#000000',
+              }}
               playsInline
               muted
+              onPlay={() => driverBackdropVideoRef.current?.play().catch(() => {})}
+              onPause={() => driverBackdropVideoRef.current?.pause()}
+              onTimeUpdate={(e) => {
+                const bg = driverBackdropVideoRef.current;
+                if (bg && Math.abs(bg.currentTime - e.currentTarget.currentTime) > 0.3) {
+                  bg.currentTime = e.currentTarget.currentTime;
+                }
+              }}
               onError={(e) => {
                 console.warn('[LiveMonitoring] Driver video decode error:', e);
                 setDriverVideoError(`Unable to load driver video (${String(driverVideoSource).split('/').pop()}).`);
@@ -1638,7 +2372,14 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             />
             <canvas
               ref={driverCanvasRef}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 2,
+              }}
             />
             {driverVideoError && (
               <div style={{ position: 'absolute', inset: 0, backgroundColor: '#0f172a', color: '#f87171', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px', textAlign: 'center', fontSize: '0.74rem', zIndex: 10 }}>
@@ -1648,7 +2389,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                 <button
                   type="button"
                   onClick={() => {
-                    setDriverVideoSource('/demo/driver/real_driver_cabin_trip.mp4');
+                    setDriverVideoSource('/demo/driver/kerala_bus_driver_01.mp4');
                     setDriverVideoError(null);
                   }}
                   className="btn btn-secondary"
@@ -1662,7 +2403,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                     fontWeight: 600,
                   }}
                 >
-                  Use Recorded In-Cabin Clip
+                  Reload Bus Driver Cabin Video
                 </button>
               </div>
             )}
@@ -1679,8 +2420,8 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
             <div style={{ padding: '6px', borderRadius: '4px', backgroundColor: 'var(--cvs-bg)', textAlign: 'center' }}>
               <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)', display: 'block' }}>Eyes</span>
-              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: !visionMetrics.faceFound ? 'var(--cvs-text-muted)' : visionMetrics.isDrowsy ? 'var(--cvs-status-red)' : 'var(--cvs-status-green)' }}>
-                {!visionMetrics.faceFound ? 'n/a' : (visionMetrics.isDrowsy ? 'Closed' : 'Open')}
+              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: !visionMetrics.faceFound ? 'var(--cvs-text-muted)' : (visionMetrics.eyeState === 'Eyes Occluded' || !visionMetrics.eyesVisible) ? 'var(--cvs-status-amber)' : visionMetrics.isDrowsy ? 'var(--cvs-status-red)' : 'var(--cvs-status-green)' }}>
+                {!visionMetrics.faceFound ? 'n/a' : (visionMetrics.eyeState === 'Eyes Occluded' || !visionMetrics.eyesVisible) ? 'Eyes Occluded' : (visionMetrics.isDrowsy ? 'Closed' : 'Open')}
               </span>
             </div>
 
@@ -1754,10 +2495,10 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                 </span>
               </div>
               <span
-                className={`cvs-badge ${visionMetrics.onnxModelActive ? 'cvs-badge-green' : 'cvs-badge-amber'}`}
+                className={`cvs-badge ${visionMetrics.onnxLoaded ? 'cvs-badge-green' : 'cvs-badge-amber'}`}
                 style={{ fontSize: '0.58rem', padding: '1px 5px', whiteSpace: 'nowrap' }}
               >
-                {visionMetrics.onnxModelActive ? 'ONNX Active' : 'ONNX Inactive'}
+                {visionMetrics.onnxLoaded ? 'ONNX Active' : 'ONNX Inactive'}
               </span>
             </button>
 
@@ -1782,8 +2523,8 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: 'var(--cvs-text-muted)' }}>ONNX:</span>
-                  <span style={{ fontWeight: 600, color: visionMetrics.onnxModelActive ? 'var(--cvs-status-green)' : 'var(--cvs-text-muted)' }}>
-                    {visionMetrics.onnxModelActive ? 'Session Active (WASM)' : 'not loaded'}
+                  <span style={{ fontWeight: 600, color: visionMetrics.onnxLoaded ? 'var(--cvs-status-green)' : 'var(--cvs-text-muted)' }}>
+                    {visionMetrics.onnxStatus || (visionMetrics.onnxLoaded ? 'Session Active (WASM)' : 'not loaded')}
                   </span>
                 </div>
 
@@ -1803,7 +2544,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: 'var(--cvs-text-muted)' }}>ONNX output:</span>
                   <span style={{ fontWeight: 700, color: (visionMetrics.faceFound && visionMetrics.eyeState === 'Closed') ? 'var(--cvs-status-red)' : 'var(--cvs-status-green)' }}>
-                    {!visionMetrics.faceFound ? 'n/a' : `${visionMetrics.eyeState || 'Open'} (${Math.round((visionMetrics.drowsinessConfidence || 0.95) * 100)}%)`}
+                    {!visionMetrics.faceFound ? 'n/a' : (visionMetrics.eyeState === 'Eyes Occluded' || !visionMetrics.eyesVisible) ? 'Paused (Eyes Occluded)' : `${visionMetrics.eyeState || 'Open'} (${Math.round((visionMetrics.drowsinessConfidence || 0.95) * 100)}%)`}
                   </span>
                 </div>
 
@@ -1861,6 +2602,14 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                     <span style={{ color: 'var(--cvs-text-muted)' }}>Saloon Dynamics:</span>
                     <span style={{ fontWeight: 600, color: !snapshot?.thresholds?.passengerIncidentTrackerEnabled ? 'var(--cvs-text-muted)' : (activeAlerts.some(a => a.type?.includes('Passenger incident')) ? 'var(--cvs-status-red)' : 'var(--cvs-status-green)') }}>
                       {!snapshot?.thresholds?.passengerIncidentTrackerEnabled ? 'Off' : (activeAlerts.some(a => a.type?.includes('Passenger incident')) ? 'Incident active' : 'Stable (prototype - unvalidated)')}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ color: 'var(--cvs-text-muted)' }}>Passenger detector:</span>
+                    <span style={{ fontWeight: 600, color: passengerDetectorUnavailable ? 'var(--cvs-status-amber)' : 'var(--cvs-status-green)' }}>
+                      {passengerDetectorUnavailable
+                        ? `Unavailable (${passengerDetectorReason || (!isMonitoringActive ? 'monitoring not started' : 'load error')})`
+                        : 'Active (MediaPipe EfficientDet-Lite0)'}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1993,16 +2742,12 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                   <span className="cvs-badge cvs-badge-gray" style={{ fontSize: '0.62rem', padding: '2px 6px' }}>
                     No saloon feed selected
                   </span>
-                ) : passengerDetectorUnavailable ? (
-                  <span className="cvs-badge cvs-badge-amber" style={{ fontSize: '0.62rem', padding: '2px 6px' }}>
-                    Passenger detector unavailable
-                  </span>
-                ) : (
+                ) : !passengerDetectorUnavailable ? (
                   <span className="cvs-badge cvs-badge-green" style={{ fontSize: '0.62rem', padding: '2px 6px' }}>
                     <span className="cvs-badge-dot" />
                     Prototype estimate
                   </span>
-                )}
+                ) : null}
 
                 {renderFitFillToggle('PASSENGER')}
 
@@ -2028,8 +2773,8 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             style={{
               position: 'relative',
               width: '100%',
-              height: fullscreenPanel === 'PASSENGER' ? 'calc(100vh - 360px)' : '170px',
-              minHeight: '170px',
+              height: fullscreenPanel === 'PASSENGER' ? 'calc(100vh - 360px)' : '290px',
+              minHeight: '290px',
               backgroundColor: '#000000',
               borderRadius: 'var(--radius-sm)',
               overflow: 'hidden',
@@ -2044,13 +2789,67 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
               </div>
             ) : (
               <>
+                {/* Ambient Blurred Backdrop for Fit (contain) Mode */}
+                {fitModes.PASSENGER === 'contain' && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      overflow: 'hidden',
+                      pointerEvents: 'none',
+                      zIndex: 0,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <video
+                      ref={passengerBackdropVideoRef}
+                      src={passengerVideoSource}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        filter: 'blur(20px) brightness(0.4)',
+                        transform: 'scale(1.15)',
+                        pointerEvents: 'none',
+                      }}
+                      playsInline
+                      muted
+                      loop
+                      autoPlay
+                      tabIndex={-1}
+                    />
+                  </div>
+                )}
                 <video
                   ref={passengerVideoRef}
-                  style={{ width: '100%', height: '100%', objectFit: fitModes.PASSENGER, backgroundColor: '#000000' }}
+                  style={{
+                    position: 'relative',
+                    zIndex: 1,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: fitModes.PASSENGER,
+                    objectPosition: fitModes.PASSENGER === 'cover' ? 'center 35%' : 'center center',
+                    backgroundColor: fitModes.PASSENGER === 'contain' ? 'transparent' : '#000000',
+                  }}
                   playsInline
                   muted
                   loop
                   autoPlay
+                  onPlay={() => passengerBackdropVideoRef.current?.play().catch(() => {})}
+                  onPause={() => passengerBackdropVideoRef.current?.pause()}
+                  onTimeUpdate={(e) => {
+                    const bg = passengerBackdropVideoRef.current;
+                    if (bg && Math.abs(bg.currentTime - e.currentTarget.currentTime) > 0.3) {
+                      bg.currentTime = e.currentTarget.currentTime;
+                    }
+                  }}
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    if (v.videoHeight > v.videoWidth) {
+                      // Default to Fill (cover) for portrait clips; Fit stays available
+                      setFitModes((prev) => ({ ...prev, PASSENGER: 'cover' }));
+                    }
+                  }}
                   onError={(e) => {
                     console.warn('[LiveMonitoring] Passenger video decode error:', e);
                     setPassengerVideoError(`Unable to load passenger video (${passengerVideoSource.split('/').pop()}). Check codec support.`);
@@ -2067,10 +2866,17 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
                 />
                 <canvas
                   ref={passengerCanvasRef}
-                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    pointerEvents: 'none',
+                    zIndex: 2,
+                  }}
                 />
                 {passengerVideoError && (
-                  <div style={{ position: 'absolute', inset: 0, backgroundColor: '#0f172a', color: '#f87171', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '12px', textAlign: 'center', fontSize: '0.74rem' }}>
+                  <div style={{ position: 'absolute', inset: 0, backgroundColor: '#0f172a', color: '#f87171', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '12px', textAlign: 'center', fontSize: '0.74rem', zIndex: 10 }}>
                     <AlertTriangle size={20} style={{ color: '#ef4444', marginBottom: '6px' }} />
                     <strong>Video Load / Decode Error</strong>
                     <span style={{ fontSize: '0.66rem', color: '#94a3b8', marginTop: '4px' }}>{passengerVideoError}</span>
@@ -2082,89 +2888,95 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
 
           {/* Real AI Occupancy Summary Card */}
           <div style={{ padding: '12px', borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--cvs-bg)', border: '1px solid var(--cvs-border)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Users size={20} style={{ color: passengerVideoSource === 'NONE' || passengerVideoError ? 'var(--cvs-text-muted)' : isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-primary)' }} />
+            {passengerDetectorUnavailable ? (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Users size={18} style={{ color: 'var(--cvs-status-amber)' }} />
+                  <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--cvs-status-amber)' }}>
+                    Passenger detector unavailable
+                  </span>
+                </div>
+                <span style={{ fontSize: '0.72rem', color: 'var(--cvs-text-secondary)' }}>
+                  Legal Limit: <strong>{busCap}</strong>
+                </span>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Users size={20} style={{ color: passengerVideoSource === 'NONE' || passengerVideoError ? 'var(--cvs-text-muted)' : isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-primary)' }} />
+                    <div>
+                      <span style={{ fontSize: '0.66rem', color: 'var(--cvs-text-muted)', display: 'block' }}>
+                        AI Saloon Passenger Count
+                      </span>
+                      <span style={{ fontSize: '0.62rem', color: passengerVideoSource === 'NONE' || passengerVideoError ? 'var(--cvs-text-muted)' : 'var(--cvs-primary)', fontWeight: 600 }}>
+                        {passengerVideoSource === 'NONE'
+                          ? 'No saloon feed selected'
+                          : passengerVideoError
+                          ? 'Video decode error'
+                          : 'Prototype estimate (MediaPipe EfficientDet-Lite0)'}
+                      </span>
+                    </div>
+                  </div>
+                  {passengerVideoSource === 'NONE' ? (
+                    <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--cvs-text-muted)', margin: 0 }}>
+                      No saloon feed selected
+                    </p>
+                  ) : passengerVideoError ? (
+                    <p className="font-id" style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--cvs-text-muted)', margin: 0 }}>
+                      n/a <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--cvs-text-muted)' }}>/ {busCap}</span>
+                    </p>
+                  ) : (
+                    <p className="font-id" style={{ fontSize: '1.4rem', fontWeight: 800, color: isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-text-primary)' }}>
+                      {passengerCount !== null ? passengerCount : 'n/a'} <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--cvs-text-muted)' }}>/ {busCap}</span>
+                    </p>
+                  )}
+                </div>
+
+                {/* Occupancy Progress Bar */}
                 <div>
-                  <span style={{ fontSize: '0.66rem', color: 'var(--cvs-text-muted)', display: 'block' }}>
-                    AI Saloon Passenger Count
-                  </span>
-                  <span style={{ fontSize: '0.62rem', color: passengerVideoSource === 'NONE' || passengerVideoError ? 'var(--cvs-text-muted)' : passengerDetectorUnavailable ? 'var(--cvs-status-amber)' : 'var(--cvs-primary)', fontWeight: 600 }}>
-                    {passengerVideoSource === 'NONE'
-                      ? 'No saloon feed selected'
-                      : passengerVideoError
-                      ? 'Video decode error'
-                      : passengerDetectorUnavailable
-                      ? 'Passenger detector unavailable'
-                      : 'Prototype estimate (MediaPipe EfficientDet-Lite0)'}
-                  </span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.70rem', color: 'var(--cvs-text-muted)', marginBottom: '3px' }}>
+                    <span>Saloon Occupancy</span>
+                    {passengerVideoSource !== 'NONE' && !passengerVideoError && passengerCount !== null && (
+                      <span className="font-id" style={{ fontWeight: 700, color: isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-text-primary)' }}>
+                        {occupancyPercent}%
+                      </span>
+                    )}
+                  </div>
+                  {passengerVideoSource === 'NONE' ? (
+                    <div style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontStyle: 'italic', padding: '2px 0' }}>
+                      No saloon feed selected
+                    </div>
+                  ) : passengerVideoError ? (
+                    <div style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontStyle: 'italic', padding: '2px 0' }}>
+                      Video load/decode error — occupancy unavailable
+                    </div>
+                  ) : (
+                    <div style={{ width: '100%', height: '7px', backgroundColor: '#E2E8F0', borderRadius: '100px', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${occupancyPercent}%`,
+                          height: '100%',
+                          backgroundColor: isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-status-green)',
+                          transition: 'width 0.3s ease',
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
-              </div>
-              {passengerVideoSource === 'NONE' ? (
-                <p style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--cvs-text-muted)', margin: 0 }}>
-                  No saloon feed selected
-                </p>
-              ) : passengerVideoError ? (
-                <p className="font-id" style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--cvs-text-muted)', margin: 0 }}>
-                  n/a <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--cvs-text-muted)' }}>/ {busCap}</span>
-                </p>
-              ) : passengerDetectorUnavailable ? (
-                <p style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--cvs-status-amber)', margin: 0 }}>
-                  Passenger detector unavailable
-                </p>
-              ) : (
-                <p className="font-id" style={{ fontSize: '1.4rem', fontWeight: 800, color: isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-text-primary)' }}>
-                  {passengerCount !== null ? passengerCount : 'n/a'} <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--cvs-text-muted)' }}>/ {busCap}</span>
-                </p>
-              )}
-            </div>
 
-            {/* Occupancy Progress Bar */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.70rem', color: 'var(--cvs-text-muted)', marginBottom: '3px' }}>
-                <span>Saloon Occupancy</span>
-                {passengerVideoSource !== 'NONE' && !passengerDetectorUnavailable && !passengerVideoError && passengerCount !== null && (
-                  <span className="font-id" style={{ fontWeight: 700, color: isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-text-primary)' }}>
-                    {occupancyPercent}%
-                  </span>
-                )}
-              </div>
-              {passengerVideoSource === 'NONE' ? (
-                <div style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontStyle: 'italic', padding: '2px 0' }}>
-                  No saloon feed selected
+                {/* Seated/Standing Display */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', padding: '2px 2px', flexWrap: 'wrap', gap: '4px' }}>
+                  <span>Seated: <strong>n/a</strong></span>
+                  <span>Standing: <strong>n/a</strong></span>
+                  <span>Legal Limit: <strong>{busCap}</strong> <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>({busCapSource})</span></span>
                 </div>
-              ) : passengerVideoError ? (
-                <div style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontStyle: 'italic', padding: '2px 0' }}>
-                  Video load/decode error — occupancy unavailable
-                </div>
-              ) : passengerDetectorUnavailable ? (
-                <div style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', fontStyle: 'italic', padding: '2px 0' }}>
-                  Occupancy tracking unavailable
-                </div>
-              ) : (
-                <div style={{ width: '100%', height: '7px', backgroundColor: '#E2E8F0', borderRadius: '100px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${occupancyPercent}%`,
-                      height: '100%',
-                      backgroundColor: isPassengerOvercrowded ? 'var(--cvs-status-red)' : 'var(--cvs-status-green)',
-                      transition: 'width 0.3s ease',
-                    }}
-                  />
-                </div>
-              )}
-            </div>
 
-            {/* Seated/Standing Display */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--cvs-text-secondary)', padding: '2px 2px', flexWrap: 'wrap', gap: '4px' }}>
-              <span>Seated: <strong>n/a</strong></span>
-              <span>Standing: <strong>n/a</strong></span>
-              <span>Legal Limit: <strong>{busCap}</strong> <span style={{ fontSize: '0.62rem', color: 'var(--cvs-text-muted)' }}>({busCapSource})</span></span>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.66rem', color: 'var(--cvs-text-muted)', paddingTop: '2px' }}>
-              <span>Model: efficientdet_lite0 (MediaPipe Edge)</span>
-            </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.66rem', color: 'var(--cvs-text-muted)', paddingTop: '2px' }}>
+                  <span>Model: efficientdet_lite0 (MediaPipe Edge)</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -2222,84 +3034,144 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--cvs-text-primary)' }}>
-                CAM-02 Windshield Road Corridor
+                CAM-02 Route, Bus Stops & Live Navigation
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <select
-                  value={roadVideoSource}
-                  onChange={(e) => handleSourceChange('ROAD', e.target.value)}
-                  className="cvs-select"
-                  style={{ fontSize: '0.70rem', padding: '2px 8px' }}
-                >
-                  {getPanelOptions('ROAD').map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                {snapshot?.positionSource === 'LIVE' ? (
+                  hasValidLiveGps ? (
+                    <span className={`cvs-badge ${isLiveGpsWeak ? 'cvs-badge-amber' : 'cvs-badge-green'}`}>
+                      <span className="cvs-badge-dot" />
+                      {isLiveGpsWeak ? 'GPS weak' : 'GPS: Live'}
+                    </span>
+                  ) : (
+                    <span
+                      className="cvs-badge"
+                      style={{
+                        backgroundColor: '#FEF3C7',
+                        color: '#92400E',
+                        border: '1px solid #FDE68A',
+                        fontSize: '0.66rem',
+                        fontWeight: 700,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
+                    >
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#D97706', display: 'inline-block' }} />
+                      Hardware Connected (Indoor) · Seeded Corridor Active
+                    </span>
+                  )
+                ) : (
+                  <span className="cvs-badge cvs-badge-amber">
+                    <span className="cvs-badge-dot" />
+                    GPS: Simulated
+                  </span>
+                )}
 
-                <span className={`cvs-badge ${roadRiskLevel === 'Low' ? 'cvs-badge-green' : roadRiskLevel === 'Medium' ? 'cvs-badge-amber' : roadRiskLevel === 'High' ? 'cvs-badge-red' : ''}`} style={roadRiskLevel === 'n/a' ? { color: 'var(--cvs-text-muted)', backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' } : undefined}>
+                <span
+                  className={`cvs-badge ${roadRiskLevel === 'Low' ? 'cvs-badge-green' : roadRiskLevel === 'Medium' ? 'cvs-badge-amber' : roadRiskLevel === 'High' ? 'cvs-badge-red' : ''}`}
+                  style={roadRiskLevel === 'n/a' ? { color: 'var(--cvs-text-muted)', backgroundColor: '#f1f5f9', borderColor: '#cbd5e1' } : undefined}
+                >
                   {roadRiskLevel !== 'n/a' && <span className="cvs-badge-dot" />}
                   Road Risk: {roadRiskLevel}
                 </span>
 
-                {renderFitFillToggle('ROAD')}
-
-                {/* Fullscreen Toggle Button (Requirement Part A.1) */}
+                {/* Fullscreen Toggle Button (using existing handleToggleFullscreen pattern) */}
                 <button
                   type="button"
                   onClick={() => handleToggleFullscreen(roadPanelRef)}
                   className="btn btn-ghost"
-                  title={fullscreenPanel === 'ROAD' ? 'Exit Fullscreen (Esc)' : 'Fullscreen Road Panel'}
+                  title={fullscreenPanel === 'ROAD' ? 'Exit Fullscreen (Esc)' : 'Fullscreen Route & Navigation Panel'}
                   style={{ padding: '3px 6px', fontSize: '0.70rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                 >
                   {fullscreenPanel === 'ROAD' ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
                 </button>
               </div>
             </div>
-            <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-muted)', margin: '2px 0 0 0' }}>
-              Tracks forward road geometry, upcoming curves, and safe speeds
-            </p>
-          </div>
 
-          {/* Dedicated Road Windshield Video & Corridor Overlay */}
-          <div
-            style={{
-              position: 'relative',
-              width: '100%',
-              height: fullscreenPanel === 'ROAD' ? 'calc(100vh - 360px)' : '170px',
-              minHeight: '170px',
-              backgroundColor: '#000000',
-              borderRadius: 'var(--radius-sm)',
-              overflow: 'hidden',
-              transition: 'height 0.2s ease',
-            }}
-          >
-            <video
-              ref={roadVideoRef}
-              style={{ width: '100%', height: '100%', objectFit: fitModes.ROAD, backgroundColor: '#000000' }}
-              playsInline
-              muted
-              loop
-              autoPlay
-              onError={(e) => {
-                console.warn('[LiveMonitoring] Road video decode error:', e);
-                setRoadVideoError(`Unable to load road windshield video (${String(roadVideoSource).split('/').pop()}).`);
-              }}
-              onLoadedData={() => setRoadVideoError(null)}
-            />
-            <canvas
-              ref={roadCanvasRef}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
-            />
-            {roadVideoError && (
-              <div style={{ position: 'absolute', inset: 0, backgroundColor: '#0f172a', color: '#f87171', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '12px', textAlign: 'center', fontSize: '0.74rem' }}>
-                <AlertTriangle size={20} style={{ color: '#ef4444', marginBottom: '6px' }} />
-                <strong>Video Load / Decode Error</strong>
-                <span style={{ fontSize: '0.66rem', color: '#94a3b8', marginTop: '4px' }}>{roadVideoError}</span>
+            {/* Subtitle / Telemetry Status */}
+            {snapshot?.positionSource === 'LIVE' ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '3px', fontSize: '0.70rem', color: 'var(--cvs-text-muted)' }}>
+                <span className="font-id" style={{ fontWeight: 600, color: 'var(--cvs-text-primary)' }}>
+                  {hasValidLiveGps
+                    ? `${liveGps.lat.toFixed(5)}°N, ${liveGps.lon.toFixed(5)}°E`
+                    : '32.73150°N, 74.86450°E (Indoor Seeded)'}
+                </span>
+                <span>·</span>
+                <span>{liveGps?.sats != null ? `${liveGps.sats} satellites` : '0 sats'}</span>
+                <span>·</span>
+                <span>HDOP {liveGps?.hdop != null ? liveGps.hdop : '—'}</span>
+                <span>·</span>
+                <span>{liveGpsAge != null ? `updated ${liveGpsAge}s ago` : 'no packet'}</span>
               </div>
+            ) : (
+              <p style={{ fontSize: '0.72rem', color: 'var(--cvs-text-muted)', margin: '2px 0 0 0' }}>
+                Position: Simulated (NH-44 Corridor) · 16 bus stops mapped
+              </p>
             )}
           </div>
+
+          {/* Corridor Snap Status Badge */}
+          {snapshot?.positionSource === 'LIVE' ? (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 10px',
+              borderRadius: '4px',
+              backgroundColor: isOnCorridor ? '#ECFDF5' : '#FEF3C7',
+              border: `1px solid ${isOnCorridor ? '#A7F3D0' : '#FDE68A'}`,
+              color: isOnCorridor ? '#065F46' : '#92400E',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+            }}>
+              <span style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '50%',
+                backgroundColor: isOnCorridor ? '#059669' : '#D97706',
+                display: 'inline-block'
+              }} />
+              <span>
+                {hasValidLiveGps
+                  ? (isOnCorridor
+                      ? (snapDist <= 200
+                          ? 'On Corridor: Jammu → Srinagar (NH-44)'
+                          : `Jammu Feeder: ${(snapDist / 1000).toFixed(1)} km to NH-44 Corridor`)
+                      : `Live position: not on stored corridor (${(snapDist / 1000).toFixed(1)} km away)`)
+                  : 'On Corridor: Jammu → Srinagar (Indoor Seeded Corridor Fallback)'}
+              </span>
+            </div>
+          ) : (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 10px',
+              borderRadius: '4px',
+              backgroundColor: '#EFF6FF',
+              border: '1px solid #BFDBFE',
+              color: '#1E40AF',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+            }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#2563EB', display: 'inline-block' }} />
+              <span>On Corridor: Jammu → Srinagar (319 km · 16 Stops)</span>
+            </div>
+          )}
+
+          {/* Interactive Route, Bus Stops & Live GPS Map with Next Stop Strip & Preview Scrubber */}
+          <RouteCorridorMap
+            positionSource={snapshot?.positionSource || 'SIMULATED'}
+            sensorState={sensorState}
+            liveGps={snapshot?.liveGps}
+            gpsTrail={snapshot?.gpsTrail || []}
+            currentSpeed={currentSpeed}
+            activeBusReg={currentBus.registration}
+            fullscreen={fullscreenPanel === 'ROAD'}
+            height="240px"
+            onScrubProgress={handleScrubProgress}
+          />
 
           {/* Curve Ahead & Speed Physics Card */}
           <div style={{ borderRadius: 'var(--radius-sm)', backgroundColor: 'var(--cvs-bg)', border: '1px solid var(--cvs-border)', display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px' }}>
@@ -2310,8 +3182,8 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
               </span>
               <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--cvs-text-primary)', margin: 0 }}>
                 {hasCurveAhead
-                  ? `${curveDirection === 'left' ? 'Left' : 'Right'} curve in ${curveDist} m`
-                  : 'No curve in next 500 m'}
+                  ? `${getPlainEnglishCurveName(curveRadius, curveDirection)} in ${curveDist} m`
+                  : 'No curve in next 1.5 km'}
               </h4>
             </div>
 
@@ -2363,10 +3235,7 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
               <span>{roadStatusText}</span>
             </div>
 
-            {/* 4. 500m Route Look-Ahead Strip */}
-            <RouteLookAheadStrip lookAhead={lookAheadData} />
-
-            {/* 5. Collapsed Route Details Accordion */}
+            {/* 4. Collapsed Route Details Accordion */}
             <div style={{ borderTop: '1px solid var(--cvs-border)', paddingTop: '6px' }}>
               <button
                 type="button"
@@ -2434,12 +3303,24 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
             </div>
           </div>
 
-          {/* 6. Single Footer Line */}
+          {/* 5. Single Footer Line */}
           <div style={{ fontSize: '0.68rem', color: 'var(--cvs-text-muted)', textAlign: 'center', padding: '4px 0' }}>
-            Route data: OpenStreetMap · Elevation: DEM · Position simulated
+            {snapshot?.positionSource === 'LIVE'
+              ? 'Route & stops: OpenStreetMap · Elevation: DEM · Position: Live GPS (ESP32+NEO-6M)'
+              : 'Route & stops: OpenStreetMap · Elevation: DEM · Position: Simulated (NH-44 Corridor)'}
           </div>
         </div>
       </div>
+
+      {/* Combined Corridor Station Journey + 500m Route Look-Ahead (Full-Width Across Columns) */}
+      <RouteLookAheadStrip
+        lookAhead={lookAheadData}
+        gisState={gisState}
+        currentBus={currentBus}
+        sensorState={sensorState}
+        liveGps={snapshot?.liveGps}
+        isLive={snapshot?.positionSource === 'LIVE'}
+      />
 
       {/* Below Panels: Recent Events */}
       <div className="cvs-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -2518,13 +3399,6 @@ export default function LiveMonitoringView({ snapshot, activeBusReg, onSelectBus
         accept="video/*"
         style={{ display: 'none' }}
         onChange={(e) => handleLocalFileSelect('PASSENGER', e)}
-      />
-      <input
-        type="file"
-        ref={roadFileInputRef}
-        accept="video/*"
-        style={{ display: 'none' }}
-        onChange={(e) => handleLocalFileSelect('ROAD', e)}
       />
     </div>
   );

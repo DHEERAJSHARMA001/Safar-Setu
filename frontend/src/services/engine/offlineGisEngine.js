@@ -39,6 +39,261 @@ const STORE_NAME = 'route_tiles';
 const TILES_API_URL = '/api/gis/cached-tiles';
 
 // ---------------------------------------------------------------------------
+// Default Jammu General Bus Stand -> Srinagar (NH-44) Corridor Bus Stops (places.json alignment)
+// ---------------------------------------------------------------------------
+export const DEFAULT_CORRIDOR_STOPS = [
+  {
+    id: 'stop-jammu',
+    name: 'Jammu General Bus Stand — Origin',
+    shortName: 'Jammu Bus Stand',
+    type: 'bus_station',
+    lat: 32.7315,
+    lon: 74.8645,
+    nearest_corridor_dist_m: 2.5,
+    corridor_chainage_m: 0.0,
+    altitude_m: 327.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-nagrota',
+    name: 'Nagrota Bypass',
+    shortName: 'Nagrota Bypass',
+    type: 'bus_stop',
+    lat: 32.789,
+    lon: 74.912,
+    nearest_corridor_dist_m: 12.7,
+    corridor_chainage_m: 12005.0,
+    altitude_m: 415.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-jhajjar',
+    name: 'Jhajjar Kotli',
+    shortName: 'Jhajjar Kotli',
+    type: 'bus_stop',
+    lat: 32.885,
+    lon: 74.965,
+    nearest_corridor_dist_m: 102.6,
+    corridor_chainage_m: 29505.0,
+    altitude_m: 542.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-tikri',
+    name: 'Tikri Market (NH-44)',
+    shortName: 'Tikri Market',
+    type: 'bus_stop',
+    lat: 32.912,
+    lon: 74.992,
+    nearest_corridor_dist_m: 265.0,
+    corridor_chainage_m: 47810.0,
+    altitude_m: 692.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-udhampur',
+    name: 'Udhampur Bus Stand',
+    shortName: 'Udhampur Bus Stand',
+    type: 'bus_station',
+    lat: 32.924,
+    lon: 75.135,
+    nearest_corridor_dist_m: 4.4,
+    corridor_chainage_m: 73185.0,
+    altitude_m: 756.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-chenani',
+    name: 'Chenani',
+    shortName: 'Chenani',
+    type: 'bus_stop',
+    lat: 33.0335,
+    lon: 75.2835,
+    nearest_corridor_dist_m: 20.2,
+    corridor_chainage_m: 100590.0,
+    altitude_m: 1040.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-patnitop',
+    name: 'Patnitop / Kud',
+    shortName: 'Patnitop / Kud',
+    type: 'bus_station',
+    lat: 33.0815,
+    lon: 75.334,
+    nearest_corridor_dist_m: 30.0,
+    corridor_chainage_m: 124670.0,
+    altitude_m: 2024.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-batote',
+    name: 'Batote',
+    shortName: 'Batote',
+    type: 'bus_stop',
+    lat: 33.118,
+    lon: 75.324,
+    nearest_corridor_dist_m: 44.4,
+    corridor_chainage_m: 137655.0,
+    altitude_m: 1560.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-ramban',
+    name: 'Ramban',
+    shortName: 'Ramban',
+    type: 'bus_station',
+    lat: 33.2435,
+    lon: 75.236,
+    nearest_corridor_dist_m: 179.2,
+    corridor_chainage_m: 163660.0,
+    altitude_m: 747.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-ramsu',
+    name: 'Ramsu',
+    shortName: 'Ramsu',
+    type: 'bus_stop',
+    lat: 33.337,
+    lon: 75.197,
+    nearest_corridor_dist_m: 185.7,
+    corridor_chainage_m: 191660.0,
+    altitude_m: 1090.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-banihal',
+    name: 'Banihal',
+    shortName: 'Banihal',
+    type: 'bus_station',
+    lat: 33.4365,
+    lon: 75.1965,
+    nearest_corridor_dist_m: 23.4,
+    corridor_chainage_m: 220325.0,
+    altitude_m: 1733.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-qazigund',
+    name: 'Qazigund (Tunnel Exit)',
+    shortName: 'Qazigund',
+    type: 'bus_station',
+    lat: 33.591,
+    lon: 75.1635,
+    nearest_corridor_dist_m: 55.6,
+    corridor_chainage_m: 242375.0,
+    altitude_m: 1670.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-anantnag',
+    name: 'Anantnag (Khanabal)',
+    shortName: 'Anantnag',
+    type: 'bus_station',
+    lat: 33.731,
+    lon: 75.148,
+    nearest_corridor_dist_m: 18.5,
+    corridor_chainage_m: 263165.0,
+    altitude_m: 1600.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-awantipora',
+    name: 'Awantipora',
+    shortName: 'Awantipora',
+    type: 'bus_stop',
+    lat: 33.9215,
+    lon: 75.013,
+    nearest_corridor_dist_m: 12.2,
+    corridor_chainage_m: 289030.0,
+    altitude_m: 1590.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-pampore',
+    name: 'Pampore',
+    shortName: 'Pampore',
+    type: 'bus_stop',
+    lat: 34.012,
+    lon: 74.926,
+    nearest_corridor_dist_m: 67.2,
+    corridor_chainage_m: 305550.0,
+    altitude_m: 1585.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+  {
+    id: 'stop-srinagar',
+    name: 'Srinagar Bus Terminal (TRC) — Terminal',
+    shortName: 'Srinagar (TRC)',
+    type: 'bus_station',
+    lat: 34.0735,
+    lon: 74.828,
+    nearest_corridor_dist_m: 46.1,
+    corridor_chainage_m: 318745.0,
+    altitude_m: 1585.0,
+    osm_source: 'OpenStreetMap transit waypoint',
+  },
+];
+
+/**
+ * Plain-English human-readable curve classification
+ * @param {number|null} radius Curve radius in meters
+ * @param {string} direction 'left' | 'right' | 'straight'
+ * @returns {string}
+ */
+export function getPlainEnglishCurveName(radius, direction = 'straight') {
+  if (radius == null || isNaN(radius)) return 'Straight Road';
+  const isLeft = direction === 'left';
+  const isRight = direction === 'right';
+  const dirStr = isLeft ? 'Left' : isRight ? 'Right' : '';
+
+  if (radius < 45) {
+    return dirStr ? `Sharp Hairpin ${dirStr}` : 'Sharp Hairpin';
+  } else if (radius < 100) {
+    return dirStr ? `Sharp ${dirStr} Curve` : 'Sharp Curve';
+  } else if (radius < 220) {
+    return dirStr ? `Moderate ${dirStr} Curve` : 'Moderate Curve';
+  } else {
+    return dirStr ? `Gentle ${dirStr} Bend` : 'Gentle Bend';
+  }
+}
+
+/**
+ * Plain-language road slope classification
+ * @param {number|null} gradient Vertical gradient (rise/run)
+ * @returns {{ text: string, color: string, bg: string, border: string, icon: string }}
+ */
+export function getSlopeBadge(gradient) {
+  const g = typeof gradient === 'number' && !isNaN(gradient) ? gradient : 0;
+  if (g <= -0.03) {
+    return {
+      text: 'Steep Downhill',
+      color: '#dc2626',
+      bg: '#fef2f2',
+      border: '#fecaca',
+      icon: '↘',
+    };
+  } else if (g >= 0.03) {
+    return {
+      text: 'Uphill Climb',
+      color: '#2563eb',
+      bg: '#eff6ff',
+      border: '#bfdbfe',
+      icon: '↗',
+    };
+  } else {
+    return {
+      text: 'Level Road',
+      color: '#16a34a',
+      bg: '#f0fdf4',
+      border: '#bbf7d0',
+      icon: '→',
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Built-in NH44 Fallback Route (if offline on first boot)
 // ---------------------------------------------------------------------------
 // This is a realistic, hand-typed prototype polyline along Jammu-Srinagar NH44 featuring
@@ -455,6 +710,9 @@ export class OfflineGisEngine {
 
     /** @type {number} Side friction factor f (assumption, not validated) */
     this._frictionF = DEFAULT_FRICTION_F; // 0.15
+
+    /** @type {Array<object>} Ordered bus stops along corridor */
+    this._busStops = [...DEFAULT_CORRIDOR_STOPS];
   }
 
   // ========================================================================
@@ -536,6 +794,44 @@ export class OfflineGisEngine {
       }
     }
 
+    // Also load bus stops from places.json if available
+    try {
+      if (typeof fetch === 'function') {
+        const pResp = await fetch('/data/places.json', { signal: AbortSignal.timeout(3000) });
+        if (pResp.ok) {
+          const pData = await pResp.json();
+          if (Array.isArray(pData?.bus_stops) && pData.bus_stops.length > 0) {
+            this._busStops = pData.bus_stops;
+          }
+        }
+      }
+    } catch {
+      // In Node.js environment
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        try {
+          const dynamicImport = new Function('mod', 'return import(mod)');
+          const fs = await dynamicImport('fs');
+          const path = await dynamicImport('path');
+          const candidatePaths = [
+            path.resolve('frontend/public/data/places.json'),
+            path.resolve('public/data/places.json'),
+            path.resolve('./data/places.json'),
+          ];
+          for (const p of candidatePaths) {
+            if (fs.existsSync(p)) {
+              const pData = JSON.parse(fs.readFileSync(p, 'utf8'));
+              if (Array.isArray(pData?.bus_stops) && pData.bus_stops.length > 0) {
+                this._busStops = pData.bus_stops;
+              }
+              break;
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     if (corridor && Array.isArray(corridor.points) && corridor.points.length > 0) {
       this._osmCorridor = corridor;
       this._osmPoints = corridor.points;
@@ -564,6 +860,27 @@ export class OfflineGisEngine {
       featureCount: FALLBACK_NH44_ROUTE.features.length,
       routePointCount: this._continuousRoute.length,
     };
+  }
+
+  /**
+   * Returns list of configured bus stops along corridor
+   * @returns {Array<object>}
+   */
+  getStops() {
+    return Array.isArray(this._busStops) && this._busStops.length > 0
+      ? this._busStops
+      : DEFAULT_CORRIDOR_STOPS;
+  }
+
+  /**
+   * Returns total length of loaded corridor in meters
+   * @returns {number}
+   */
+  getCorridorLengthM() {
+    if (this._osmPoints && this._osmPoints.length > 0) {
+      return this._osmPoints[this._osmPoints.length - 1].dist_m || 319060.0;
+    }
+    return 319060.0;
   }
 
   /**
@@ -638,11 +955,12 @@ export class OfflineGisEngine {
 
   _evaluateOsmCorridor(lat, lon, speedKmh, heading, sensorMode) {
     const pts = this._osmPoints;
-    if (!pts || pts.length < 3) {
+    if (!pts || !Array.isArray(pts) || pts.length < 3) {
       return {
         distanceToCurve: null,
         curveRadius: null,
         curveDirection: 'straight',
+        nearestCurveAhead: null,
         safeSpeedKmh: MAX_SAFE_SPEED_KMH,
         actualSpeedKmh: speedKmh,
         warningDistance: null,
@@ -656,15 +974,27 @@ export class OfflineGisEngine {
         dataSourceLabel: this._dataSourceLabel,
         lookAhead: [],
         matchedPoint: null,
+        currentChainageM: 0,
+        totalCorridorLengthM: 319060.0,
+        stopsAhead: [],
+        upcomingCurves: [],
         message: 'OSM corridor data empty',
       };
+    }
+
+    // Guard against (0.0, 0.0) or invalid coordinates — fallback to Jammu General Bus Stand start
+    let effLat = lat;
+    let effLon = lon;
+    if (effLat == null || effLon == null || isNaN(effLat) || isNaN(effLon) || (Math.abs(effLat) < 0.001 && Math.abs(effLon) < 0.001)) {
+      effLat = pts[0].lat;
+      effLon = pts[0].lon;
     }
 
     // Step 1: Find nearest vertex (snap)
     let nearestIdx = 0;
     let minDist = Infinity;
     for (let i = 0; i < pts.length; i++) {
-      const d = haversineDistance(lat, lon, pts[i].lat, pts[i].lon);
+      const d = haversineDistance(effLat, effLon, pts[i].lat, pts[i].lon);
       if (d < minDist) {
         minDist = d;
         nearestIdx = i;
@@ -693,10 +1023,10 @@ export class OfflineGisEngine {
     const currentGradient = currentPoint.gradient != null ? currentPoint.gradient : 0;
     const currentAltitude = currentPoint.altitude_m != null ? currentPoint.altitude_m : null;
 
-    // Step 3: Build 500 m look-ahead array (next 500 m from matched position)
+    // Step 3: Build 1500 m look-ahead array (next 1.5 km from matched position)
     const lookAhead = [];
-    const maxLookAheadDist = 500;
-    for (let step = 1; step <= 55; step++) {
+    const maxLookAheadDist = 1500;
+    for (let step = 1; step <= 100; step++) {
       const idx = nearestIdx + step * direction;
       if (idx < 0 || idx >= pts.length) break;
       const distAhead = Math.abs(pts[idx].dist_m - startDist);
@@ -745,6 +1075,88 @@ export class OfflineGisEngine {
       }
     }
 
+    // Scan for nearest curve ahead (strictly distance > 0, radius < 250m, direction left/right)
+    let nearestCurveAhead = null;
+    for (let step = 1; step <= 100; step++) {
+      const idx = nearestIdx + step * direction;
+      if (idx < 0 || idx >= pts.length) break;
+      const distAhead = Math.abs(pts[idx].dist_m - startDist);
+      if (distAhead <= 0) continue;
+      if (distAhead > 1500) break;
+
+      const pt = pts[idx];
+      if (pt.radius_m < 250 && (pt.direction === 'left' || pt.direction === 'right')) {
+        nearestCurveAhead = {
+          distanceToCurve: Math.round(distAhead * 10) / 10,
+          curveRadius: Math.round(pt.radius_m),
+          curveDirection: pt.direction,
+        };
+        break;
+      }
+    }
+
+    // Extract upcoming distinct curves ahead along corridor (up to 4 curves)
+    const upcomingCurves = [];
+    let inCurveCluster = false;
+    let clusterMinR = 9999;
+    let clusterApex = null;
+
+    for (let step = 1; step <= 120; step++) {
+      const idx = nearestIdx + step * direction;
+      if (idx < 0 || idx >= pts.length) break;
+      const pt = pts[idx];
+      const distAhead = Math.abs(pt.dist_m - startDist);
+      if (distAhead > 2500) break;
+
+      const r = pt.radius_m;
+      const dir = pt.direction || 'straight';
+      if (r < 250 && (dir === 'left' || dir === 'right')) {
+        if (!inCurveCluster) {
+          inCurveCluster = true;
+          clusterMinR = r;
+          clusterApex = { pt, distAhead, r, dir };
+        } else if (r < clusterMinR) {
+          clusterMinR = r;
+          clusterApex = { pt, distAhead, r, dir };
+        }
+      } else {
+        if (inCurveCluster && clusterApex) {
+          const apexR = Math.round(clusterMinR);
+          const apexDir = clusterApex.dir;
+          const apexDist = Math.round(clusterApex.distAhead * 10) / 10;
+          const apexSafeSpeed = computeSafeCurveSpeed(apexR, this._superelevation, sensorMode, this._frictionF);
+          upcomingCurves.push({
+            distanceAhead_m: apexDist,
+            radius_m: apexR,
+            direction: apexDir,
+            plainName: getPlainEnglishCurveName(apexR, apexDir),
+            safeSpeedKmh: apexSafeSpeed,
+            altitude_m: clusterApex.pt.altitude_m,
+            gradient: clusterApex.pt.gradient,
+          });
+          inCurveCluster = false;
+          clusterMinR = 9999;
+          clusterApex = null;
+          if (upcomingCurves.length >= 4) break;
+        }
+      }
+    }
+    if (inCurveCluster && clusterApex && upcomingCurves.length < 4) {
+      const apexR = Math.round(clusterMinR);
+      const apexDir = clusterApex.dir;
+      const apexDist = Math.round(clusterApex.distAhead * 10) / 10;
+      const apexSafeSpeed = computeSafeCurveSpeed(apexR, this._superelevation, sensorMode, this._frictionF);
+      upcomingCurves.push({
+        distanceAhead_m: apexDist,
+        radius_m: apexR,
+        direction: apexDir,
+        plainName: getPlainEnglishCurveName(apexR, apexDir),
+        safeSpeedKmh: apexSafeSpeed,
+        altitude_m: clusterApex.pt.altitude_m,
+        gradient: clusterApex.pt.gradient,
+      });
+    }
+
     const matchedPoint = {
       lat: currentPoint.lat,
       lon: currentPoint.lon,
@@ -756,12 +1168,33 @@ export class OfflineGisEngine {
       tags: currentPoint.tags || {},
     };
 
+    const currentChainageM = Math.round(startDist * 10) / 10;
+    const totalCorridorLengthM = pts && pts.length > 0 ? (pts[pts.length - 1].dist_m || 319060.0) : 319060.0;
+
+    // Scan for bus stops in next 1500m
+    const stopsAhead = [];
+    const stopsList = this.getStops();
+    for (const st of stopsList) {
+      const dAhead = st.corridor_chainage_m - startDist;
+      if (dAhead >= 0 && dAhead <= maxLookAheadDist) {
+        stopsAhead.push({
+          id: st.id,
+          name: st.name,
+          shortName: st.shortName || (st.name.includes('—') ? st.name.split('—')[0].trim() : st.name.split('(')[0].trim()),
+          distanceAhead_m: Math.round(dAhead * 10) / 10,
+          chainage_m: st.corridor_chainage_m,
+          altitude_m: st.altitude_m,
+        });
+      }
+    }
+
     if (sharpestRadius >= 1000 || sharpestDist == null) {
       const flatWarningDist = computeWarningDistance(speedKmh, currentGradient);
       return {
         distanceToCurve: null,
         curveRadius: null,
         curveDirection: 'straight',
+        nearestCurveAhead: nearestCurveAhead || (upcomingCurves.length > 0 ? { distanceToCurve: upcomingCurves[0].distanceAhead_m, curveRadius: upcomingCurves[0].radius_m, curveDirection: upcomingCurves[0].direction } : null),
         safeSpeedKmh: MAX_SAFE_SPEED_KMH,
         actualSpeedKmh: speedKmh,
         warningDistance: flatWarningDist,
@@ -776,6 +1209,10 @@ export class OfflineGisEngine {
         dataSourceLabel: this._dataSourceLabel,
         matchedPoint,
         lookAhead,
+        currentChainageM,
+        totalCorridorLengthM,
+        stopsAhead,
+        upcomingCurves,
         message: 'Clear road ahead (no curves within 300m)',
       };
     }
@@ -800,14 +1237,13 @@ export class OfflineGisEngine {
       riskLevel = 'ADVISORY';
     }
 
-    const curveLabel = sharpestRadius <= 35
-      ? 'Hairpin Bend'
-      : 'Mountain Curve';
+    const curveLabel = getPlainEnglishCurveName(sharpestRadius, curveDirection);
 
     return {
       distanceToCurve: sharpestDist,
       curveRadius: sharpestRadius,
       curveDirection,
+      nearestCurveAhead: nearestCurveAhead || (sharpestDist != null && sharpestDist > 0 ? { distanceToCurve: sharpestDist, curveRadius: sharpestRadius, curveDirection } : null),
       safeSpeedKmh: safeSpeed,
       actualSpeedKmh: speedKmh,
       warningDistance: warningDist,
@@ -823,6 +1259,10 @@ export class OfflineGisEngine {
       dataSourceLabel: this._dataSourceLabel,
       matchedPoint,
       lookAhead,
+      currentChainageM,
+      totalCorridorLengthM,
+      stopsAhead,
+      upcomingCurves,
       message: riskLevel === 'CRITICAL'
         ? `DANGER: Approaching ${curveDirection.toUpperCase()} ${curveLabel} (R=${Math.round(sharpestRadius)}m) at ${speedKmh.toFixed(0)} km/h — Safe speed: ${safeSpeed} km/h`
         : riskLevel === 'ADVISORY'
@@ -841,6 +1281,7 @@ export class OfflineGisEngine {
         distanceToCurve: null,
         curveRadius: null,
         curveDirection: 'straight',
+        nearestCurveAhead: null,
         safeSpeedKmh: MAX_SAFE_SPEED_KMH,
         actualSpeedKmh: speedKmh,
         warningDistance: null,
@@ -854,6 +1295,9 @@ export class OfflineGisEngine {
         dataSourceLabel: this._dataSourceLabel,
         lookAhead: [],
         matchedPoint: null,
+        currentChainageM: 0,
+        totalCorridorLengthM: 319060.0,
+        stopsAhead: [],
         message: 'GIS fallback route not loaded',
       };
     }
@@ -880,6 +1324,7 @@ export class OfflineGisEngine {
         distanceToCurve: null,
         curveRadius: null,
         curveDirection: 'straight',
+        nearestCurveAhead: null,
         safeSpeedKmh: MAX_SAFE_SPEED_KMH,
         actualSpeedKmh: speedKmh,
         warningDistance: null,
@@ -893,6 +1338,9 @@ export class OfflineGisEngine {
         dataSourceLabel: this._dataSourceLabel,
         lookAhead: [],
         matchedPoint: null,
+        currentChainageM: 0,
+        totalCorridorLengthM: 319060.0,
+        stopsAhead: [],
         message: 'No curves within 300m look-ahead',
       };
     }
@@ -928,6 +1376,9 @@ export class OfflineGisEngine {
       dataSourceLabel: this._dataSourceLabel,
       lookAhead: [],
       matchedPoint: null,
+      currentChainageM: 0,
+      totalCorridorLengthM: 319060.0,
+      stopsAhead: [],
       message: riskLevel === 'CRITICAL'
         ? `DANGER: Approaching ${result.curveName || 'sharp curve'} at ${speedKmh.toFixed(0)} km/h — Safe speed: ${result.safeSpeedKmh} km/h`
         : riskLevel === 'ADVISORY'
@@ -1180,21 +1631,28 @@ export class OfflineGisEngine {
    * Compute distance from a point to the nearest route segment (for map-matching QA)
    */
   getSnapDistance(lat, lon) {
-    if (this._osmPoints && this._osmPoints.length > 0) {
+    if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) return null;
+    // Guard against (0, 0) / Null Island
+    if (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001) return 0.0;
+    if (this._osmPoints && Array.isArray(this._osmPoints) && this._osmPoints.length > 0) {
       let minDist = Infinity;
       for (const point of this._osmPoints) {
+        if (!point || typeof point.lat !== 'number' || typeof point.lon !== 'number' || isNaN(point.lat) || isNaN(point.lon)) continue;
         const d = haversineDistance(lat, lon, point.lat, point.lon);
         if (d < minDist) minDist = d;
       }
-      return Math.round(minDist * 10) / 10;
+      return isFinite(minDist) ? Math.round(minDist * 10) / 10 : null;
     }
-    if (!this._continuousRoute.length) return null;
-    let minDist = Infinity;
-    for (const point of this._continuousRoute) {
-      const d = haversineDistance(lat, lon, point[0], point[1]);
-      if (d < minDist) minDist = d;
+    if (this._continuousRoute && Array.isArray(this._continuousRoute) && this._continuousRoute.length > 0) {
+      let minDist = Infinity;
+      for (const point of this._continuousRoute) {
+        if (!point || point.length < 2) continue;
+        const d = haversineDistance(lat, lon, point[1], point[0]); // continuousRoute is [lon, lat, alt]
+        if (d < minDist) minDist = d;
+      }
+      return isFinite(minDist) ? Math.round(minDist * 10) / 10 : null;
     }
-    return Math.round(minDist * 10) / 10;
+    return null;
   }
 
   /**
@@ -1210,12 +1668,90 @@ export class OfflineGisEngine {
   getDataSource() {
     return this._dataSource;
   }
+
+  /**
+   * Format human-readable station or sector name along corridor
+   */
+  formatLocation(lat, lon) {
+    return formatCorridorLocation(lat, lon, this.getStops());
+  }
+}
+
+/**
+ * Format real station or sector location along the Jammu Bus Stand → Srinagar NH-44 corridor
+ * @param {number|null} lat
+ * @param {number|null} lon
+ * @param {Array<object>} [stops]
+ * @returns {string}
+ */
+function formatCorridorLocation(lat, lon, stops = DEFAULT_CORRIDOR_STOPS) {
+  if (lat == null || lon == null || isNaN(lat) || isNaN(lon) || (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001)) {
+    return 'Jammu General Bus Stand (32.731°N, 74.864°E)';
+  }
+  const latNum = Number(lat);
+  const lonNum = Number(lon);
+  const coordsStr = `(${latNum.toFixed(3)}°N, ${lonNum.toFixed(3)}°E)`;
+
+  const validStops = Array.isArray(stops) && stops.length > 0 ? stops : DEFAULT_CORRIDOR_STOPS;
+
+  // Calculate distance to all stops
+  const dists = validStops.map((s, idx) => ({
+    stop: s,
+    idx,
+    distM: haversineDistance(latNum, lonNum, s.lat, s.lon),
+  }));
+  dists.sort((a, b) => a.distM - b.distM);
+
+  const closest = dists[0];
+  const secondClosest = dists[1];
+
+  // If within 2.5 km of a station
+  if (closest.distM <= 2500) {
+    return `Near ${closest.stop.shortName} ${coordsStr}`;
+  }
+
+  // If in the Jammu feeder / city approach (lat <= 32.82 && lon <= 74.86)
+  if (latNum <= 32.82 && lonNum <= 74.86) {
+    return `Near Jammu Bus Stand ${coordsStr}`;
+  }
+
+  // Determine the corridor sector between two consecutive stops
+  const idxA = Math.min(closest.idx, secondClosest.idx);
+  const idxB = Math.max(closest.idx, secondClosest.idx);
+
+  if (idxB - idxA === 1) {
+    const stopA = validStops[idxA];
+    const stopB = validStops[idxB];
+    return `${stopA.shortName} – ${stopB.shortName} Sector ${coordsStr}`;
+  }
+
+  const neighborIdx = closest.idx < validStops.length - 1 ? closest.idx + 1 : closest.idx - 1;
+  const sA = validStops[Math.min(closest.idx, neighborIdx)];
+  const sB = validStops[Math.max(closest.idx, neighborIdx)];
+  return `${sA.shortName} – ${sB.shortName} Sector ${coordsStr}`;
+}
+
+/**
+ * Validate live hardware GPS telemetry packet
+ * Rejects (0, 0), fix: false, nulls, NaNs, and out-of-range coordinates.
+ * @param {object|null} liveGps
+ * @returns {boolean}
+ */
+function isValidGpsFix(liveGps) {
+  if (!liveGps || typeof liveGps !== 'object') return false;
+  if (liveGps.fix === false) return false;
+  const lat = Number(liveGps.lat);
+  const lon = Number(liveGps.lon);
+  if (isNaN(lat) || isNaN(lon)) return false;
+  if (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001) return false;
+  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+  return Boolean(liveGps.fix);
 }
 
 // ---------------------------------------------------------------------------
 // Exported helper functions for direct use
 // ---------------------------------------------------------------------------
-export { calculateMengerRadius, computeSafeCurveSpeed, computeWarningDistance, haversineDistance };
+export { calculateMengerRadius, computeSafeCurveSpeed, computeWarningDistance, haversineDistance, isValidGpsFix, formatCorridorLocation };
 
 // ---------------------------------------------------------------------------
 // Default singleton export

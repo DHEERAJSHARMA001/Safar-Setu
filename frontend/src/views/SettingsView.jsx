@@ -156,7 +156,7 @@ export default function SettingsView({ snapshot }) {
       source: 'Vehicle sensors (simulated)',
       type: 'Harsh braking (Simulated)',
       severity: 'ADVISORY',
-      location: 'Corridor Milestone (33.084°N, 75.326°E)',
+      location: 'Near Jammu Bus Stand (32.731°N, 74.864°E)',
       speedActual: 32,
       speedSafe: 40,
       details: 'Simulated rapid deceleration event (0.55g). Interactive operator test.',
@@ -182,7 +182,7 @@ export default function SettingsView({ snapshot }) {
       source: 'Vehicle sensors (simulated)',
       type: 'Harsh cornering (Simulated)',
       severity: 'ADVISORY',
-      location: 'Corridor Milestone (33.084°N, 75.326°E)',
+      location: 'Nagrota – Jhajjar Kotli Sector (32.840°N, 74.940°E)',
       speedActual: 38,
       speedSafe: 28,
       details: 'Simulated lateral cornering acceleration threshold breached. Interactive operator test.',
@@ -208,7 +208,7 @@ export default function SettingsView({ snapshot }) {
       source: 'Vehicle sensors (simulated)',
       type: 'Impact (Simulated)',
       severity: 'CRITICAL',
-      location: 'Corridor Milestone (33.084°N, 75.326°E)',
+      location: 'Patnitop – Batote Sector (33.084°N, 75.326°E)',
       speedActual: 45,
       speedSafe: 30,
       details: 'Simulated collision impact event. High-G accelerometer trigger.',
@@ -234,7 +234,7 @@ export default function SettingsView({ snapshot }) {
       source: 'Vehicle sensors (simulated)',
       type: 'SOS (Simulated)',
       severity: 'CRITICAL',
-      location: 'Corridor Milestone (33.084°N, 75.326°E)',
+      location: 'Near Srinagar Bus Terminal (34.073°N, 74.828°E)',
       speedActual: 38,
       speedSafe: 30,
       details: 'Simulated manual emergency SOS beacon transmitted.',
@@ -808,7 +808,7 @@ export default function SettingsView({ snapshot }) {
                 </span>
               </div>
               <p style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--cvs-status-green)', marginTop: '4px' }}>
-                Active (NH-44 Patnitop Corridor)
+                Active (NH-44 Jammu ↔ Srinagar Corridor)
               </p>
             </div>
 
@@ -855,6 +855,66 @@ export default function SettingsView({ snapshot }) {
 
         {demoExpanded && (
           <div style={{ padding: '0 20px 20px 20px', borderTop: '1px solid var(--cvs-border)', display: 'flex', flexDirection: 'column', gap: '14px', paddingTop: '16px' }}>
+            {/* Position Source Switch (Simulated vs Live GPS) */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+              padding: '12px 14px',
+              backgroundColor: 'var(--cvs-bg)',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--cvs-border)',
+            }}>
+              <div>
+                <strong style={{ fontSize: '0.80rem', color: 'var(--cvs-text-primary)', display: 'block' }}>
+                  Position source: Simulated / Live GPS
+                </strong>
+                <p style={{ fontSize: '0.70rem', color: 'var(--cvs-text-muted)', margin: '2px 0 0 0' }}>
+                  Select telemetry source for vehicle tracking. In Live mode, incoming USB fixes from ESP32 + NEO-6M are tracked live on the dashboard. Default: Simulated.
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: '#FFFFFF', padding: '3px', borderRadius: '6px', border: '1px solid var(--cvs-border)' }}>
+                <button
+                  type="button"
+                  onClick={() => fleetStore.setPositionSource('SIMULATED')}
+                  className="btn"
+                  style={{
+                    padding: '4px 12px',
+                    fontSize: '0.74rem',
+                    fontWeight: snapshot?.positionSource !== 'LIVE' ? 700 : 500,
+                    backgroundColor: snapshot?.positionSource !== 'LIVE' ? 'var(--cvs-primary)' : 'transparent',
+                    color: snapshot?.positionSource !== 'LIVE' ? '#FFFFFF' : 'var(--cvs-text-secondary)',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  Simulated
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fleetStore.setPositionSource('LIVE')}
+                  className="btn"
+                  style={{
+                    padding: '4px 12px',
+                    fontSize: '0.74rem',
+                    fontWeight: snapshot?.positionSource === 'LIVE' ? 700 : 500,
+                    backgroundColor: snapshot?.positionSource === 'LIVE' ? 'var(--cvs-status-green)' : 'transparent',
+                    color: snapshot?.positionSource === 'LIVE' ? '#FFFFFF' : 'var(--cvs-text-secondary)',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  Live GPS
+                </button>
+              </div>
+            </div>
+
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--cvs-text-muted)' }}>
                 Inject real-time scenario violations to test arbitration, HUD cues, and Blackbox recording:
@@ -969,6 +1029,52 @@ export default function SettingsView({ snapshot }) {
                   <span>SOS</span>
                 </button>
               </div>
+            </div>
+
+            {/* Sunglasses Phone Filter Toggle (Default ON) */}
+            <div style={{ borderTop: '1px solid var(--cvs-border-subtle)', paddingTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <strong style={{ fontSize: '0.78rem', color: 'var(--cvs-text-primary)' }}>Sunglasses Phone False-Positive Filter:</strong>
+                <p style={{ fontSize: '0.70rem', color: 'var(--cvs-text-muted)' }}>
+                  Filters out false phone detections caused by dark sunglasses/frames in the eye-bridge region. Default: ON.
+                </p>
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.74rem', fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formThresholds.enableSunglassesPhoneFilter)}
+                  onChange={(e) => {
+                    const updated = { ...formThresholds, enableSunglassesPhoneFilter: e.target.checked };
+                    setFormThresholds(updated);
+                    fleetStore.updateThresholds({ enableSunglassesPhoneFilter: e.target.checked });
+                  }}
+                  style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: 'var(--cvs-primary)' }}
+                />
+                <span>Enable Sunglasses Filter</span>
+              </label>
+            </div>
+
+            {/* Auxiliary BlazeFace Detector Toggle (Default ON) */}
+            <div style={{ borderTop: '1px solid var(--cvs-border-subtle)', paddingTop: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <div>
+                <strong style={{ fontSize: '0.78rem', color: 'var(--cvs-text-primary)' }}>Auxiliary Face Detector (BlazeFace Fallback):</strong>
+                <p style={{ fontSize: '0.70rem', color: 'var(--cvs-text-muted)' }}>
+                  Maintains driver face localization under dark sunglasses and 3/4 profiles when 3D face mesh presence drops. Default: ON.
+                </p>
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.74rem', fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formThresholds.enableBlazeFaceFallback)}
+                  onChange={(e) => {
+                    const updated = { ...formThresholds, enableBlazeFaceFallback: e.target.checked };
+                    setFormThresholds(updated);
+                    fleetStore.updateThresholds({ enableBlazeFaceFallback: e.target.checked });
+                  }}
+                  style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: 'var(--cvs-primary)' }}
+                />
+                <span>Enable BlazeFace Fallback</span>
+              </label>
             </div>
 
             {/* Passenger Incident Prototype Toggle (Default OFF) */}

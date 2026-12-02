@@ -218,7 +218,7 @@ export function buildHashedTrip(id, name, date, rawRecords, status = 'IN_PROGRES
       isSimulated: isSim,
       bus: r.bus || (id.startsWith('TRIP-2') ? 'JK01-5678' : id.startsWith('TRIP-3') ? 'JK10-7040' : id.startsWith('TRIP-5') ? 'JK14-9988' : id.startsWith('TRIP-4') ? 'JK17-2405' : 'JK02-1234'),
       driver: r.driver || (id.startsWith('TRIP-2') ? 'Tariq Ahmed' : id.startsWith('TRIP-3') ? 'Deepak Sharma' : id.startsWith('TRIP-5') ? 'Sunita Devi' : id.startsWith('TRIP-4') ? 'Vikram Sharma' : 'Ramesh Kumar'),
-      location: r.location || (r.event?.includes('Curve') ? 'Patnitop Hairpin #5 (33.084°N, 75.326°E)' : 'NH-44 Corridor Milestone (33.084°N, 75.326°E)'),
+      location: r.location || (r.event?.includes('Curve') ? 'Patnitop Hairpin Bend (33.081°N, 75.334°E)' : 'Jammu General Bus Stand (32.731°N, 74.864°E)'),
       severity: r.severity || getSeverityForEventType(r.event),
       ear: r.ear ?? (r.event === 'Yawning' ? 0.26 : r.event === 'Phone use' ? 0.28 : null),
       mar: r.mar ?? (r.event === 'Yawning' ? 0.68 : r.event === 'Phone use' ? 0.18 : null),
@@ -254,7 +254,7 @@ export function buildInitialEvents(baseTime = storeInitTime) {
       source: 'Driver CAM-01',
       type: 'Phone use',
       severity: 'CRITICAL',
-      location: 'Patnitop Hairpin #5 (33.084°N, 75.326°E)',
+      location: 'Banihal Approach Sector (33.436°N, 75.196°E)',
       speedActual: 44,
       speedSafe: 30,
       details: 'Handheld mobile phone detected while vehicle in motion.',
@@ -286,7 +286,7 @@ export function buildInitialEvents(baseTime = storeInitTime) {
       source: 'Driver CAM-01',
       type: 'Yawning',
       severity: 'ADVISORY',
-      location: 'Chenani Corridor (33.041°N, 75.298°E)',
+      location: 'Batote – Ramban Sector (33.165°N, 75.241°E)',
       speedActual: 38,
       speedSafe: 40,
       details: 'Mouth aspect ratio MAR 0.68 indicated early fatigue.',
@@ -428,17 +428,18 @@ export function buildInitialTrips(baseTime = storeInitTime) {
     'JK02-1234': [
       buildHashedTrip(
         'TRIP-104',
-        'Trip #104: NH-44 Chenani ↔ Patnitop Corridor',
+        'Trip #104: NH-44 Jammu General Bus Stand ↔ Srinagar Corridor',
         'Today, Live Corridor',
         [
-          { seq: 1, timestamp: getEpoch(115, 0), speed: 0, safeSpeed: 40, event: 'Trip Started (Shift Initiated)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
-          { seq: 2, timestamp: getEpoch(75, 0), speed: 42, safeSpeed: 45, event: 'Corridor Cruising (Normal)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
-          { seq: 3, timestamp: getEpoch(45, 0), speed: 38, safeSpeed: 40, event: 'Patnitop Sector Entry', source: 'Vehicle Telematics (IMU)', isSimulated: false },
-          { seq: 4, timestamp: getEpoch(25, 45), speed: 38, safeSpeed: 40, event: 'Yawning', source: 'Driver CAM-01', isSimulated: false },
-          { seq: 5, timestamp: getEpoch(18, 0), speed: 38, safeSpeed: 30, event: 'Ahead Curve Slowdown (Safe)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
-          { seq: 6, timestamp: getEpoch(12, 16), speed: 44, safeSpeed: 30, event: 'Phone use', source: 'Driver CAM-01', isSimulated: false, evidenceSnapshot: '/images/evidence_phone.jpg' },
-          { seq: 7, timestamp: getEpoch(8, 0), speed: 35, safeSpeed: 40, event: 'Saloon Count Check (19/32 - CAM-03)', source: 'Cabin CAM-03', isSimulated: false },
-          { seq: 8, timestamp: getEpoch(3, 0), speed: 38, safeSpeed: 30, event: 'Active Patrol (Attentive)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
+          { seq: 1, timestamp: getEpoch(115, 0), speed: 0, safeSpeed: 40, event: 'Trip Started (Shift Initiated at Jammu General Bus Stand)', location: 'Jammu General Bus Stand (32.731°N, 74.864°E)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
+          { seq: 2, timestamp: getEpoch(85, 0), speed: 46, safeSpeed: 50, event: 'Nagrota Bypass Transit', location: 'Nagrota Bypass Sector (32.789°N, 74.912°E)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
+          { seq: 3, timestamp: getEpoch(60, 0), speed: 42, safeSpeed: 45, event: 'Udhampur Highway Cruising', location: 'Near Udhampur Bus Stand (32.924°N, 75.135°E)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
+          { seq: 4, timestamp: getEpoch(38, 0), speed: 38, safeSpeed: 35, event: 'Ahead Curve Slowdown (Safe)', location: 'Patnitop Hairpin Ascent (33.081°N, 75.334°E)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
+          { seq: 5, timestamp: getEpoch(25, 45), speed: 38, safeSpeed: 40, event: 'Yawning', location: 'Batote – Ramban Sector (33.165°N, 75.241°E)', source: 'Driver CAM-01', isSimulated: false },
+          { seq: 6, timestamp: getEpoch(18, 0), speed: 38, safeSpeed: 40, event: 'Ramban Gorge Transit (Normal)', location: 'Near Ramban Station (33.243°N, 75.236°E)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
+          { seq: 7, timestamp: getEpoch(12, 16), speed: 44, safeSpeed: 35, event: 'Phone use', location: 'Banihal Approach Sector (33.436°N, 75.196°E)', source: 'Driver CAM-01', isSimulated: false, evidenceSnapshot: '/images/evidence_phone.jpg' },
+          { seq: 8, timestamp: getEpoch(8, 0), speed: 35, safeSpeed: 45, event: 'Saloon Count Check (19/32 - CAM-03)', location: 'Qazigund Tunnel Exit Sector (33.591°N, 75.163°E)', source: 'Cabin CAM-03', isSimulated: false },
+          { seq: 9, timestamp: getEpoch(3, 0), speed: 48, safeSpeed: 50, event: 'Active Patrol (En Route Srinagar TRC)', location: 'Pampore – Srinagar Sector (34.012°N, 74.926°E)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
         ],
         'IN_PROGRESS'
       ),
@@ -488,7 +489,7 @@ export function buildInitialTrips(baseTime = storeInitTime) {
     'JK14-9988': [
       buildHashedTrip(
         'TRIP-501',
-        'Trip #501: Udhampur ↔ Patnitop Bypass',
+        'Trip #501: Udhampur ↔ Patnitop Highway',
         'Today, Live Corridor',
         [
           { seq: 1, timestamp: getEpoch(60, 0), speed: 0, safeSpeed: 40, event: 'Trip Started (Shift Initiated)', source: 'Vehicle Telematics (IMU)', isSimulated: false },
@@ -526,10 +527,10 @@ class FleetStore {
         driverId: 1,
         driverName: 'Ramesh Kumar',
         status: 'ACTIVE',
-        route: 'Route 55: NH-44 Chenani ↔ Patnitop Corridor',
+        route: 'Route 55: NH-44 Jammu ↔ Srinagar Corridor',
         lastSeen: 'Just now',
-        lat: 33.08415,
-        lon: 75.32612,
+        lat: 32.7315,
+        lon: 74.8645,
         speed: 38,
         safeSpeed: 30,
         capacity: 32,
@@ -564,7 +565,7 @@ class FleetStore {
         driverId: 3,
         driverName: 'Sunita Devi',
         status: 'ACTIVE',
-        route: 'Route 04: Udhampur ↔ Patnitop Bypass',
+        route: 'Route 04: Udhampur ↔ Patnitop Highway',
         lastSeen: 'Just now',
         lat: 32.9248,
         lon: 75.1345,
@@ -709,6 +710,9 @@ class FleetStore {
       passengerPersistenceSec: 1.4,
       passengerCooldownSec: 30,
       enablePassengerIncidentDetection: false,
+      // Eyewear & sunglasses resilience pipeline (Enabled by default)
+      enableSunglassesPhoneFilter: true,
+      enableBlazeFaceFallback: true,
     };
 
     // 6. API Keys List
@@ -720,12 +724,34 @@ class FleetStore {
     // Load custom threshold overrides if saved
     try {
       const savedThresh = localStorage.getItem('cvs_settings_thresholds');
-      if (savedThresh) this.thresholds = { ...this.thresholds, ...JSON.parse(savedThresh) };
+      if (savedThresh) {
+        this.thresholds = { ...this.thresholds, ...JSON.parse(savedThresh) };
+      }
+      if (this.thresholds.enableSunglassesPhoneFilter === undefined) this.thresholds.enableSunglassesPhoneFilter = true;
+      if (this.thresholds.enableBlazeFaceFallback === undefined) this.thresholds.enableBlazeFaceFallback = true;
     } catch (e) {}
 
     // Sync physics parameters with GIS engine
     if (this.thresholds.superelevationE != null || this.thresholds.frictionF != null) {
       gisEngine.setPhysicsParameters(this.thresholds.superelevationE, this.thresholds.frictionF);
+    }
+
+    // 7. Live Hardware GPS Telematics (ESP32 + NEO-6M via USB)
+    this.positionSource = 'SIMULATED';
+    try {
+      const savedSource = localStorage.getItem('cvs_position_source');
+      if (savedSource === 'LIVE' || savedSource === 'SIMULATED') {
+        this.positionSource = savedSource;
+      }
+    } catch (e) {}
+
+    this.liveGps = null;
+    this.gpsTrail = [];
+    this.gpsWs = null;
+    this._gpsPollInterval = null;
+
+    if (typeof window !== 'undefined') {
+      this.initGpsTelemetry();
     }
 
     // Pull live updates from backend if online
@@ -833,6 +859,9 @@ class FleetStore {
       trips: this.trips,
       thresholds: { ...this.thresholds },
       apiKeys: [...this.apiKeys],
+      positionSource: this.positionSource,
+      liveGps: this.liveGps ? { ...this.liveGps } : null,
+      gpsTrail: [...this.gpsTrail],
     };
   }
 
@@ -909,7 +938,7 @@ class FleetStore {
       isSimulated: isSim,
       bus: busReg,
       driver: record.driver || 'Ramesh Kumar',
-      location: record.location || 'Corridor Milestone (33.084°N, 75.326°E)',
+      location: record.location || 'Near Jammu Bus Stand (32.731°N, 74.864°E)',
       speed: Number(record.speedActual ?? record.speed ?? 0),
       safeSpeed: Number(record.speedSafe ?? record.safeSpeed ?? 30),
       event: record.type || record.event || 'Safety Alert',
@@ -976,7 +1005,7 @@ class FleetStore {
       isSimulated: isSim,
       type: canonicalType,
       severity: severity,
-      location: eventData.location || 'Highway Corridor (33.084°N, 75.326°E)',
+      location: eventData.location || 'Near Jammu Bus Stand (32.731°N, 74.864°E)',
       speedActual: speed,
       speedSafe: safeSpeed,
       ear: eventData.ear ?? null,
@@ -998,7 +1027,7 @@ class FleetStore {
       isSimulated: isSim,
       bus: bus,
       driver: eventData.driver || 'Driver',
-      location: eventData.location || 'Highway Corridor (33.084°N, 75.326°E)',
+      location: eventData.location || 'Near Jammu Bus Stand (32.731°N, 74.864°E)',
       severity: severity,
       speed: speed,
       safeSpeed: safeSpeed,
@@ -1126,6 +1155,14 @@ class FleetStore {
     this.events = buildInitialEvents(freshTime);
     this.trips = buildInitialTrips(freshTime);
 
+    this.thresholds.enableSunglassesPhoneFilter = true;
+    this.thresholds.enableBlazeFaceFallback = true;
+    this.positionSource = 'SIMULATED';
+    try {
+      localStorage.setItem('cvs_settings_thresholds', JSON.stringify(this.thresholds));
+      localStorage.setItem('cvs_position_source', 'SIMULATED');
+    } catch (e) {}
+
     for (const d of this.drivers) {
       d.score = SEEDED_SCORES[d.name] ?? calculateDriverScore(d.name, this.events);
       d.grade = deriveGrade(d.score);
@@ -1133,6 +1170,91 @@ class FleetStore {
     }
 
     this.notify();
+  }
+
+  // --------------------------------------------------------------------------
+  // Live Hardware GPS Telematics (ESP32 + NEO-6M via USB)
+  // --------------------------------------------------------------------------
+  setPositionSource(source) {
+    if (source === 'LIVE' || source === 'SIMULATED') {
+      this.positionSource = source;
+      try {
+        localStorage.setItem('cvs_position_source', source);
+      } catch (e) {}
+      this.notify();
+    }
+  }
+
+  updateLiveGps(fixData) {
+    if (!fixData) return;
+    this.liveGps = fixData;
+    if (fixData.lat != null && fixData.lon != null) {
+      this.gpsTrail.push([fixData.lat, fixData.lon]);
+      if (this.gpsTrail.length > 100) {
+        this.gpsTrail.shift();
+      }
+    }
+    this.notify();
+  }
+
+  initGpsTelemetry() {
+    this.pollLatestGps();
+
+    if (!this._gpsPollInterval) {
+      this._gpsPollInterval = setInterval(() => {
+        this.pollLatestGps();
+      }, 3500);
+    }
+
+    try {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/fleet`;
+      this.connectGpsWebSocket(wsUrl);
+    } catch (err) {
+      console.warn('[FleetStore] WebSocket init error:', err);
+    }
+  }
+
+  connectGpsWebSocket(wsUrl) {
+    try {
+      this.gpsWs = new WebSocket(wsUrl);
+      this.gpsWs.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.event_type === 'GPS_TELEMETRY' && msg.data) {
+            this.updateLiveGps(msg.data);
+          }
+        } catch (e) {}
+      };
+      this.gpsWs.onclose = () => {
+        setTimeout(() => {
+          if (typeof window !== 'undefined') {
+            this.connectGpsWebSocket(wsUrl);
+          }
+        }, 4000);
+      };
+      this.gpsWs.onerror = () => {
+        try { this.gpsWs?.close(); } catch (e) {}
+      };
+    } catch (err) {
+      // Polling fallback active
+    }
+  }
+
+  async pollLatestGps() {
+    try {
+      const res = await fetch('/api/v1/gps/latest');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.status === 'ok' && json.latest) {
+          if (!this.liveGps || this.liveGps.received_at !== json.latest.received_at) {
+            this.updateLiveGps(json.latest);
+          }
+        }
+      }
+    } catch (e) {
+      // Offline fallback
+    }
   }
 
   async syncFromBackend() {

@@ -220,3 +220,22 @@ class PassengerFeedbackResponse(BaseModel):
     is_sos: bool
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
+
+
+# ============================================================================
+# Live Hardware GPS Schemas (ESP32 + NEO-6M via USB)
+# ============================================================================
+
+class GPSReadingSchema(BaseModel):
+    device_id: str = Field(..., min_length=1, max_length=100, description="Unique identifier for the GPS hardware device")
+    fix: bool = Field(..., description="True if valid GPS satellite fix locked")
+    lat: float = Field(..., ge=-90.0, le=90.0, description="Latitude in decimal degrees (-90 to 90)")
+    lon: float = Field(..., ge=-180.0, le=180.0, description="Longitude in decimal degrees (-180 to 180)")
+    speed_kmh: float = Field(..., ge=0.0, le=200.0, description="Ground speed in km/h (0 to 200)")
+    course: Optional[float] = Field(default=0.0, ge=0.0, le=360.0, description="Course / heading over ground in degrees")
+    sats: int = Field(..., ge=0, le=40, description="Number of tracked satellites (0 to 40)")
+    hdop: Optional[float] = Field(default=None, ge=0.0, le=50.0, description="Horizontal dilution of precision")
+    age_ms: Optional[int] = Field(default=0, ge=0, description="Time since last sentence in milliseconds")
+
+    model_config = ConfigDict(from_attributes=True)
+

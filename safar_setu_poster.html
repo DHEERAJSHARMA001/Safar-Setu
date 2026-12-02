@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SafarSetu Poster 30x48</title>
+<style>
+  @import url('poster_assets/fonts/poppins_local.css');
+
+  @page {
+    size: 30in 48in;
+    margin: 0;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    width: 30in;
+    height: 48in;
+    background-color: #FFFFFF;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: #0F243A;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .poster-content {
+    width: 100%;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 24px 128px 0px 128px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* ================== 1. HEADER ================== */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    height: 165px;
+  }
+
+  .miet-logo {
+    height: 155px;
+    width: auto;
+    object-fit: contain;
+  }
+
+  .header-center {
+    display: flex;
+    align-items: center;
+    gap: 30px;
+  }
+
+  .brand-icon-wrapper {
+    width: 125px;
+    height: 125px;
+    background: linear-gradient(135deg, #00A896 0%, #028090 100%);
+    border-radius: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 16px 36px rgba(0, 168, 150, 0.32);
+    flex-shrink: 0;
+  }
+
+  .brand-text-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .brand-title {
+    font-size: 135px;
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -3px;
+    color: #0F243A;
+  }
+
+  .brand-title span.dot-ai {
+    color: #00A896;
+  }
+
+  .brand-sub {
+    font-size: 42px;
+    font-weight: 500;
+    color: #4A5568;
+    margin-top: 4px;
+    letter-spacing: -0.4px;
+  }
+
+  .conclave-logo {
+    height: 165px;
+    width: auto;
+    object-fit: contain;
+  }
+
+  /* ================== 2. TITLE & TAGLINE ================== */
+  .title-section {
+    margin-top: 8px;
+    margin-bottom: 6px;
+  }
+
+  .main-headline {
+    font-size: 110px;
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -2.8px;
+    color: #0F243A;
+  }
+
+  .tagline-wrapper {
+    display: flex;
+    align-items: center;
+    margin-top: 14px;
+    border-left: 15px solid #F97316;
+    padding-left: 26px;
+  }
+
+  .tagline-text {
+    font-size: 48px;
+    font-weight: 600;
+    color: #1E293B;
+    letter-spacing: -0.5px;
+    line-height: 1.25;
+  }
+
+  /* ================== 3. HIGHLIGHT CARDS (3 CARDS) ================== */
+  .highlights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 30px;
+  }
+
+  .highlight-card {
+    background: #FFFFFF;
+    border-radius: 28px;
+    overflow: hidden;
+    box-shadow: 0 8px 26px rgba(15, 36, 58, 0.07);
+    border: 2.5px solid #E2E8F0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .highlight-top {
+    padding: 24px 32px 20px 32px;
+    color: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .highlight-top.teal {
+    background-color: #008779;
+  }
+
+  .highlight-top.orange {
+    background-color: #F97316;
+  }
+
+  .highlight-top.navy {
+    background-color: #0F243A;
+  }
+
+  .highlight-metric {
+    font-size: 89px;
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -2.2px;
+  }
+
+  .highlight-sublabel {
+    font-size: 44px;
+    font-weight: 600;
+    opacity: 0.95;
+    margin-top: 5px;
+    letter-spacing: -0.5px;
+  }
+
+  .highlight-desc {
+    padding: 24px 32px 28px 32px;
+    font-size: 38px;
+    font-weight: 500;
+    line-height: 1.38;
+    color: #334155;
+  }
+
+  /* ================== 4. 5 USE-CASE CARDS ================== */
+  .usecases-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 18px;
+  }
+
+  .usecase-card {
+    background: #F8FAFC;
+    border: 2.2px solid #CBD5E1;
+    border-radius: 22px;
+    padding: 22px 20px 24px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    min-height: 225px;
+  }
+
+  .usecase-title {
+    font-size: 43px;
+    font-weight: 700;
+    color: #0F243A;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    letter-spacing: -0.5px;
+  }
+
+  .usecase-title-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #00A896;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+
+  .usecase-desc {
+    font-size: 38px;
+    font-weight: 500;
+    line-height: 1.38;
+    color: #475569;
+  }
+
+  /* ================== 5. SYSTEM ARCHITECTURE PANEL ================== */
+  .section-heading {
+    font-size: 74px;
+    font-weight: 800;
+    color: #0F243A;
+    letter-spacing: -1.8px;
+    margin-bottom: 12px;
+  }
+
+  .arch-panel {
+    background-color: #EBF5FB;
+    border: 3px solid #94C3DF;
+    border-radius: 34px;
+    padding: 20px 32px 16px 32px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-shadow: 0 10px 32px rgba(0, 70, 120, 0.06);
+  }
+
+  .arch-columns-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr 1.08fr 1fr 1fr;
+    gap: 18px;
+    position: relative;
+  }
+
+  .arch-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .arch-col-header {
+    font-size: 40px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #1E3A8A;
+    padding-bottom: 8px;
+    border-bottom: 3px solid #CBD5E1;
+    margin-bottom: 2px;
+    text-align: center;
+  }
+
+  .arch-box {
+    background: #FFFFFF;
+    border: 2px solid #CBD5E1;
+    border-radius: 18px;
+    padding: 16px 18px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .arch-box.highlight {
+    border-color: #00A896;
+    border-width: 2.6px;
+    box-shadow: 0 6px 16px rgba(0, 168, 150, 0.12);
+  }
+
+  .arch-box-title {
+    font-size: 46px;
+    font-weight: 700;
+    color: #0F243A;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    letter-spacing: -0.5px;
+  }
+
+  .arch-box-badge {
+    font-size: 24px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .badge-teal { background: #E6FFFA; color: #047481; }
+  .badge-orange { background: #FFF7ED; color: #C2410C; }
+  .badge-blue { background: #EFF6FF; color: #1D4ED8; }
+  .badge-purple { background: #FAF5FF; color: #6B21A8; }
+  .badge-rose { background: #FFF1F2; color: #BE123C; }
+
+  .arch-box-bullet {
+    font-size: 40px;
+    font-weight: 500;
+    line-height: 1.34;
+    color: #475569;
+    margin-bottom: 3px;
+    letter-spacing: -0.3px;
+  }
+
+  .arch-legend-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 2px dashed #94C3DF;
+  }
+
+  .arch-legend-items {
+    display: flex;
+    gap: 22px;
+    align-items: center;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 26px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+  }
+
+  .legend-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .dot-frames { background: #E11D48; }
+  .dot-telematics { background: #0284C7; }
+  .dot-landmarks { background: #059669; }
+  .dot-physics { background: #D97706; }
+  .dot-ledger { background: #7C3AED; }
+  .dot-sync { background: #2563EB; }
+
+  .arch-status-pill {
+    background: #008779;
+    color: #FFFFFF;
+    font-size: 26px;
+    font-weight: 700;
+    padding: 8px 22px;
+    border-radius: 26px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+
+  /* ================== 6. BY THE NUMBERS ================== */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 22px;
+  }
+
+  .metric-card {
+    background: #FFFFFF;
+    border-radius: 26px;
+    border: 2.2px solid #E2E8F0;
+    padding: 20px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 5px 18px rgba(15, 36, 58, 0.05);
+    min-height: 205px;
+  }
+
+  .metric-val {
+    font-size: 73px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -1.8px;
+  }
+
+  .metric-val.teal { color: #008779; }
+  .metric-val.orange { color: #F97316; }
+
+  .metric-text {
+    font-size: 39px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: #334155;
+    margin-top: 8px;
+    letter-spacing: -0.3px;
+  }
+
+  .metric-text strong {
+    font-weight: 700;
+    color: #0F243A;
+  }
+
+  /* ================== 7. TECH STACK ================== */
+  .tech-stack-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pills-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .tech-pill {
+    background: #F8FAFC;
+    border: 2px solid #CBD5E1;
+    border-radius: 16px;
+    padding: 14px 28px;
+    font-size: 42px;
+    font-weight: 700;
+    color: #0F243A;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.02);
+    letter-spacing: -0.4px;
+  }
+
+  .footer-meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 14px;
+    border-top: 2.5px solid #E2E8F0;
+    font-size: 43px;
+    font-weight: 600;
+    color: #475569;
+    margin-top: 4px;
+  }
+
+  .footer-meta-left {
+    color: #0F243A;
+    font-weight: 700;
+  }
+
+  .footer-meta-right {
+    color: #008779;
+    font-weight: 700;
+  }
+
+  /* ================== 8. FOOTER SKYLINE ================== */
+  .skyline-container {
+    width: 100%;
+    margin-top: auto;
+    position: relative;
+    line-height: 0;
+    z-index: 1;
+  }
+
+  .skyline-image {
+    width: 100%;
+    height: 160px;
+    display: block;
+    object-fit: cover;
+    object-position: bottom center;
+  }
+</style>
+</head>
+<body>
+
+<div class="poster-content">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-left">
+      <img src="poster_assets/miet_logo.png" alt="MIET Jammu Logo" class="miet-logo">
+    </div>
+    <div class="header-center">
+      <div class="brand-icon-wrapper">
+        <svg width="78" height="78" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="M8 11h8"/>
+          <path d="M12 8v6"/>
+        </svg>
+      </div>
+      <div class="brand-text-group">
+        <div class="brand-title">SafarSetu<span class="dot-ai">.ai</span></div>
+        <div class="brand-sub">MIET Jammu · commercial transit safety platform</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <img src="poster_assets/jk_ai_conclave_logo_clean.png" alt="JK AI Conclave Logo" class="conclave-logo">
+    </div>
+  </header>
+
+  <!-- TITLE & TAGLINE -->
+  <section class="title-section">
+    <h1 class="main-headline">Commercial transit safety, automated by edge AI and deterministic physics.</h1>
+    <div class="tagline-wrapper">
+      <div class="tagline-text">Driver vigilance, saloon occupancy, safe curve physics, and blackbox ledger, on edge hardware</div>
+    </div>
+  </section>
+
+  <!-- PROBLEM & SOLUTION HIGHLIGHTS (3 CARDS) -->
+  <section class="highlights-grid">
+    <div class="highlight-card">
+      <div class="highlight-top teal">
+        <div class="highlight-metric">&lt; 500 ms</div>
+        <div class="highlight-sublabel">per event latency</div>
+      </div>
+      <div class="highlight-desc">
+        Fast-inference detection to driver advisory on ESP32 edge unit and smartphone HUD.
+      </div>
+    </div>
+
+    <div class="highlight-card">
+      <div class="highlight-top orange">
+        <div class="highlight-metric">Zero dead zones</div>
+        <div class="highlight-sublabel">offline GIS physics</div>
+      </div>
+      <div class="highlight-desc">
+        Pre-cached Menger curve radius &amp; safe speed on NH-44 corridor with 100% autonomy.
+      </div>
+    </div>
+
+    <div class="highlight-card">
+      <div class="highlight-top navy">
+        <div class="highlight-metric">Tamper-evident</div>
+        <div class="highlight-sublabel">cryptographic black box</div>
+      </div>
+      <div class="highlight-desc">
+        Sequential SHA-256 hash chains bound to snapshot strings, ensuring audit non-repudiation.
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 USE CASE FUNCTIONAL CARDS -->
+  <section class="usecases-row">
+    <div class="usecase-card">
+      <div class="usecase-title"><span class="usecase-title-dot"></span> Driver DMS</div>
+      <div class="usecase-desc">EAR &amp; MAR fatigue tracking<br>1.8 s persistence debounce</div>
+    </div>
+    <div class="usecase-card">
+      <div class="usecase-title"><span class="usecase-title-dot"></span> Cabin Saloon</div>
+      <div class="usecase-desc">EfficientDet-Lite0 count<br>Dynamic overcrowding alerts</div>
+    </div>
+    <div class="usecase-card">
+      <div class="usecase-title"><span class="usecase-title-dot"></span> Curve Physics</div>
+      <div class="usecase-desc">Offline GIS Menger radius<br>50 m curve &rarr; ~37 km/h safe</div>
+    </div>
+    <div class="usecase-card">
+      <div class="usecase-title"><span class="usecase-title-dot"></span> Phone &amp; Eyes</div>
+      <div class="usecase-desc">78.8% fewer false alerts<br>100% BlazeFace tracking</div>
+    </div>
+    <div class="usecase-card">
+      <div class="usecase-title"><span class="usecase-title-dot"></span> Black Box</div>
+      <div class="usecase-desc">SHA-256 genesis hash chain<br>Idempotent outbox sync</div>
+    </div>
+  </section>
+
+  <!-- SYSTEM ARCHITECTURE PANEL -->
+  <section>
+    <h2 class="section-heading">System architecture</h2>
+    <div class="arch-panel">
+      <div class="arch-columns-grid">
+        
+        <!-- COL 1: SENSORS & TELEMATICS -->
+        <div class="arch-col">
+          <div class="arch-col-header">Sensors &amp; GNSS</div>
+          <div class="arch-box">
+            <div class="arch-box-title">CAM-01 Cabin DMS <span class="arch-box-badge badge-rose">DMS</span></div>
+            <div class="arch-box-bullet">Infrared camera facing driver</div>
+            <div class="arch-box-bullet">EAR eye closure &amp; MAR yawns</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">CAM-02 Windshield <span class="arch-box-badge badge-blue">ROAD</span></div>
+            <div class="arch-box-bullet">Forward road ahead view</div>
+            <div class="arch-box-bullet">Curvature &amp; lane scanning</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">CAM-03 Saloon CCTV <span class="arch-box-badge badge-teal">CABIN</span></div>
+            <div class="arch-box-bullet">Rearward saloon compartment</div>
+            <div class="arch-box-bullet">Seated occupancy &amp; aisles</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">ESP32 + NEO-6M <span class="arch-box-badge badge-orange">GNSS</span></div>
+            <div class="arch-box-bullet">5 Hz GNSS stream + 6-axis IMU</div>
+            <div class="arch-box-bullet">Driver HUD speed &amp; SOS beacon</div>
+          </div>
+        </div>
+
+        <!-- COL 2: EDGE PERCEPTION -->
+        <div class="arch-col">
+          <div class="arch-col-header">Edge Perception</div>
+          <div class="arch-box highlight">
+            <div class="arch-box-title">FaceLandmarker <span class="arch-box-badge badge-teal">WASM</span></div>
+            <div class="arch-box-bullet">468 3D landmarks in memory</div>
+            <div class="arch-box-bullet">EAR &lt; 0.21 &middot; MAR &gt; 0.60</div>
+            <div class="arch-box-bullet">1.8 s persistence debounce</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">MobileNetV3 ONNX <span class="arch-box-badge badge-teal">MODEL</span></div>
+            <div class="arch-box-bullet">98.1% benchmark accuracy</div>
+            <div class="arch-box-bullet">96.9% real-world eye test</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">EfficientDet-Lite0 <span class="arch-box-badge badge-teal">SALOON</span></div>
+            <div class="arch-box-bullet">Passenger detection count</div>
+            <div class="arch-box-bullet">2–3s rolling average filter</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">BlazeFace Tracking <span class="arch-box-badge badge-orange">VISION</span></div>
+            <div class="arch-box-bullet">100% tracking under sunglasses</div>
+            <div class="arch-box-bullet">78.8% fewer false alerts</div>
+          </div>
+        </div>
+
+        <!-- COL 3: GIS & ARBITRATION -->
+        <div class="arch-col">
+          <div class="arch-col-header">GIS &amp; Arbitration</div>
+          <div class="arch-box highlight">
+            <div class="arch-box-title">Offline GIS Engine <span class="arch-box-badge badge-blue">MAP</span></div>
+            <div class="arch-box-bullet">NH-44 Jammu &rarr; Srinagar</div>
+            <div class="arch-box-bullet">16 stations cached route</div>
+            <div class="arch-box-bullet">100m–300m ahead scan</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">Menger Curve Physics</div>
+            <div class="arch-box-bullet">R = (a&middot;b&middot;c) / (4&middot;A)</div>
+            <div class="arch-box-bullet">50 m curve &rarr; ~37 km/h</div>
+            <div class="arch-box-bullet">v_safe = 3.6&middot;&radic;(R&middot;g&middot;(e+f))</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">Arbitration Engine</div>
+            <div class="arch-box-bullet">1.8 s fatigue debounce</div>
+            <div class="arch-box-bullet">Overspeed &ge; 1.2s in warning zone</div>
+            <div class="arch-box-bullet">Cross-check: a_lat = v &middot; &omega;_z</div>
+          </div>
+        </div>
+
+        <!-- COL 4: LOCAL ACT & BLACK BOX -->
+        <div class="arch-col">
+          <div class="arch-col-header">Act &amp; Black Box</div>
+          <div class="arch-box">
+            <div class="arch-box-title">In-Cabin Audio <span class="arch-box-badge badge-orange">CUES</span></div>
+            <div class="arch-box-bullet">Web Audio dual-tone buzzer</div>
+            <div class="arch-box-bullet">Speech audio + haptic vibration</div>
+            <div class="arch-box-bullet">Non-distracting edge cues</div>
+          </div>
+          <div class="arch-box highlight">
+            <div class="arch-box-title">Volatile RAM <span class="arch-box-badge badge-purple">DPDP</span></div>
+            <div class="arch-box-bullet">Zero raw video stored</div>
+            <div class="arch-box-bullet">Discarded post-inference</div>
+            <div class="arch-box-bullet">DPDP Act 2023 compliant</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">Black Box Ledger</div>
+            <div class="arch-box-bullet">SHA-256 genesis hash chain</div>
+            <div class="arch-box-bullet">H_n = SHA256(H_n-1 + D)</div>
+            <div class="arch-box-bullet">IndexedDB outbox queue</div>
+          </div>
+        </div>
+
+        <!-- COL 5: CLOUD & SYSTEMS OF RECORD -->
+        <div class="arch-col">
+          <div class="arch-col-header">Cloud &amp; Audit</div>
+          <div class="arch-box">
+            <div class="arch-box-title">FastAPI Backend <span class="arch-box-badge badge-blue">REST</span></div>
+            <div class="arch-box-bullet">Python 3.11 asynchronous core</div>
+            <div class="arch-box-bullet">Idempotent outbox sync ingest</div>
+            <div class="arch-box-bullet">Late-sync mountain trip badge</div>
+          </div>
+          <div class="arch-box highlight">
+            <div class="arch-box-title">Bus Owner UI <span class="arch-box-badge badge-teal">UI</span></div>
+            <div class="arch-box-bullet">6 unified monitoring views</div>
+            <div class="arch-box-bullet">Leaflet GIS corridor map</div>
+          </div>
+          <div class="arch-box">
+            <div class="arch-box-title">Chain Verifier <span class="arch-box-badge badge-teal">AUDIT</span></div>
+            <div class="arch-box-bullet">Single-click /verify/{reg}</div>
+            <div class="arch-box-bullet">Genesis to tip SHA-256 audit</div>
+            <div class="arch-box-bullet">CSV &amp; PDF regulatory export</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ARCHITECTURE LEGEND & STATUS BAR -->
+      <div class="arch-legend-bar">
+        <div class="arch-legend-items">
+          <div class="legend-item"><span class="legend-dot dot-frames"></span> Camera Streams</div>
+          <div class="legend-item"><span class="legend-dot dot-telematics"></span> GNSS / IMU Telematics</div>
+          <div class="legend-item"><span class="legend-dot dot-landmarks"></span> Vision Landmarks</div>
+          <div class="legend-item"><span class="legend-dot dot-physics"></span> GIS Curvature Physics</div>
+          <div class="legend-item"><span class="legend-dot dot-ledger"></span> Black Box SHA-256</div>
+          <div class="legend-item"><span class="legend-dot dot-sync"></span> Idempotent Sync</div>
+        </div>
+        <div class="arch-status-pill">VEHICLE EDGE &middot; raw video never stored</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BY THE NUMBERS (6 CARDS IN 3x2 GRID) -->
+  <section>
+    <h2 class="section-heading">By the numbers</h2>
+    <div class="metrics-grid">
+      
+      <div class="metric-card">
+        <div class="metric-val teal">1.8 s debounce</div>
+        <div class="metric-text">eliminates blink false alarms (<strong>EAR &lt; 0.21, MAR &gt; 0.60</strong>) across live DMS video streams</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-val orange">98.1% / 96.9%</div>
+        <div class="metric-text"><strong>MobileNetV3 ONNX</strong> validation accuracy (96.9% open vs closed eyes on real-world test set)</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-val teal">78.8% reduction</div>
+        <div class="metric-text">fewer false phone alerts under dark sunglasses with <strong>100% BlazeFace</strong> face tracking</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-val orange">100% offline</div>
+        <div class="metric-text"><strong>NH-44 Jammu–Srinagar</strong> curve radius &amp; safe-speed physics without cellular connectivity</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-val teal">SHA-256 chain</div>
+        <div class="metric-text">tamper-evident cryptographic <strong>Black Box ledger</strong> with instant integrity verification</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-val orange">Edge + GNSS</div>
+        <div class="metric-text">prototype on <strong>ESP32 + NEO-6M GPS</strong> (in-vehicle RPi 5 + ESP32-S3 + 6-axis IMU planned)</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- TECH STACK -->
+  <section class="tech-stack-section">
+    <h2 class="section-heading">Tech stack</h2>
+    <div class="pills-container">
+      <div class="tech-pill">React 18 &middot; Vite &middot; Tailwind</div>
+      <div class="tech-pill">FastAPI &middot; Python</div>
+      <div class="tech-pill">MediaPipe FaceLandmarker &amp; BlazeFace</div>
+      <div class="tech-pill">MobileNetV3 ONNX</div>
+      <div class="tech-pill">EfficientDet-Lite0</div>
+      <div class="tech-pill">OpenStreetMap &middot; Leaflet GIS</div>
+      <div class="tech-pill">ESP32 + NEO-6M GNSS</div>
+      <div class="tech-pill">SHA-256 Black Box Ledger</div>
+    </div>
+    <div class="footer-meta-row">
+      <div class="footer-meta-left">MIET Jammu &middot; Centre for Applied AI</div>
+      <div class="footer-meta-right">safarsetu.mietjmu.in</div>
+    </div>
+  </section>
+
+</div>
+
+<!-- FOOTER SKYLINE -->
+<div class="skyline-container">
+  <img src="poster_assets/jammu_skyline.png" alt="Jammu Skyline Illustration" class="skyline-image">
+</div>
+
+</body>
+</html>

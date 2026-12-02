@@ -15,10 +15,17 @@ htmlcov/
 node_modules/
 dist/
 dist-ssr/
+build/
 *.local
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+
+# Logs & temporary cache files
+*.log
+*.tmp
+.cache/
+.eslintcache
 
 # Databases & local blackbox state
 *.db
@@ -68,6 +75,19 @@ frontend/public/demo/
 # ML evaluation clips and incident labels
 backend/ml_training/clips/
 backend/ml_training/passenger_clips/
+backend/ml_training/glasses_test/
+backend/ml_training/models/*.task
+real_driver_cabin_trip.mp4
 labels.csv
 backend/ml_training/labels.csv
+
+# Large demo video archives & temporary poster inspection crops
+*.zip
+demo-video/
+poster_preview.png
+poster_assets/crop*.jpg
+poster_assets/preview*.jpg
+poster_assets/img_*.png
+poster_assets/jk_ai_conclave_logo.png
+tools/gps_bridge_old.txt
 

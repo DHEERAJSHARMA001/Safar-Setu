@@ -16,10 +16,8 @@
  * Deterministic math. Zero placeholders.
  */
 
-import { FilesetResolver, FaceLandmarker, ObjectDetector, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, FaceLandmarker, ObjectDetector, PoseLandmarker, FaceDetector } from '@mediapipe/tasks-vision';
 import * as ort from 'onnxruntime-web';
-import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url';
-import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url';
 
 // ---------------------------------------------------------------------------
 // Constants & Thresholds (AGENTS.md Stage 2 & SRS FR-4, FR-8, FR-9)
@@ -141,6 +139,7 @@ const RIGHT_EAR_TRAGION_INDEX = 454;
 const MEDIAPIPE_WASM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm';
 const FACE_LANDMARKER_MODEL_URL = '/models/face_landmarker.task';
 const OBJECT_DETECTOR_MODEL_URL = '/models/efficientdet_lite0.tflite';
+const BLAZE_FACE_MODEL_URL = '/models/blaze_face_short_range.tflite';
 
 /**
  * Computes 2D/3D Euclidean distance between two landmarks
@@ -271,11 +270,38 @@ export class VisionEngine {
 
     // MediaPipe task instances
     this.faceLandmarker = null;
+    this.faceDetector = null;
     this.objectDetector = null;
     this.passengerDetector = null;
+    this.passengerDetectorReason = null;
+    this.passengerDetectorError = null;
     this._lastPassengerTimestamp = 0;
     this.modelsLoaded = false;
     this.isLoadingModels = false;
+    this.driverModelsLoaded = false;
+    this.passengerModelsLoaded = false;
+    this.isLoadingDriverModels = false;
+    this.isLoadingPassengerModels = false;
+    this.isOnnxLoading = false;
+    this.visionFileset = null;
+    this.isDriverInferring = false;
+    this.isDetectingPassengers = false;
+
+    // Eyewear resilience & false positive toggles (Enabled by default)
+    this.thresholds = {
+      enableSunglassesPhoneFilter: true,
+      enableBlazeFaceFallback: true,
+    };
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('cvs_settings_thresholds');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          this.thresholds.enableSunglassesPhoneFilter = parsed.enableSunglassesPhoneFilter !== undefined ? Boolean(parsed.enableSunglassesPhoneFilter) : true;
+          this.thresholds.enableBlazeFaceFallback = parsed.enableBlazeFaceFallback !== undefined ? Boolean(parsed.enableBlazeFaceFallback) : true;
+        }
+      } catch (e) {}
+    }
 
     // ONNX Runtime Web session for MobileNetV3 Drowsiness classifier
     this.onnxSession = null;
@@ -303,9 +329,9 @@ export class VisionEngine {
     this.feedType = 'DRIVER';
     this.activeVideoSource = 'WEBCAM';
 
-    // Target inference rate: 10-15 FPS on mobile edge to conserve battery
-    this.targetFps = 12;
-    this.frameIntervalMs = 1000 / this.targetFps;
+    // Target inference rate: ~8 FPS (125 ms minimum interval) on mobile edge to conserve battery and eliminate thread hang
+    this.targetFps = 8;
+    this.frameIntervalMs = 125;
 
     // Smoothed metrics state
     this.metrics = {
@@ -425,43 +451,126 @@ export class VisionEngine {
   }
 
   // -------------------------------------------------------------------------
-  // MediaPipe Model Loading with Resilient Fallback
+  // MediaPipe Model Loading with Staggered Yields (0 ms -> 500 ms -> 1000 ms)
   // -------------------------------------------------------------------------
-  async loadModels() {
-    if (this.modelsLoaded || this.isLoadingModels) return this.modelsLoaded;
-    this.isLoadingModels = true;
-    this.emit('statusChange', { status: 'LOADING_MODELS', message: 'Initializing MediaPipe AI models…' });
+  async _getVisionFileset() {
+    if (!this.visionFileset) {
+      this.visionFileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
+    }
+    return this.visionFileset;
+  }
 
+  /**
+   * Stage 1 (0 ms): Driver Face & Eyewear Models (FaceLandmarker + BlazeFace + Phone detector)
+   */
+  async loadDriverVision() {
+    if (this.driverModelsLoaded || this.isLoadingDriverModels) return this.driverModelsLoaded;
+    this.isLoadingDriverModels = true;
     try {
-      const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
+      const vision = await this._getVisionFileset();
 
-      // 1. Initialize FaceLandmarker for Eye & Head Pose Tracking
-      this.faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+      // 1. Initialize FaceLandmarker for Eye & Head Pose Tracking (configured for glasses & occlusion resilience)
+      const faceLandmarkerOptions = {
         baseOptions: {
           modelAssetPath: FACE_LANDMARKER_MODEL_URL,
           delegate: 'GPU',
         },
         runningMode: 'VIDEO',
-        numFaces: 1,
-        minFaceDetectionConfidence: 0.5,
-        minFacePresenceConfidence: 0.5,
-        minTrackingConfidence: 0.5,
+        numFaces: 2,
+        minFaceDetectionConfidence: 0.25,
+        minFacePresenceConfidence: 0.25,
+        minTrackingConfidence: 0.25,
         outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: true,
-      });
+      };
 
-      // 2. Initialize ObjectDetector for Driver Cabin (Phone Usage)
-      this.objectDetector = await ObjectDetector.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: OBJECT_DETECTOR_MODEL_URL,
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
-        scoreThreshold: 0.35,
-        maxResults: 10,
-      });
+      try {
+        this.faceLandmarker = await FaceLandmarker.createFromOptions(vision, faceLandmarkerOptions);
+      } catch (gpuErr) {
+        console.warn('[VisionEngine] FaceLandmarker GPU delegate failed, falling back to CPU:', gpuErr);
+        this.faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+          ...faceLandmarkerOptions,
+          baseOptions: {
+            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+            delegate: 'CPU',
+          },
+        });
+      }
 
-      // 2b. Initialize Dedicated Passenger ObjectDetector for Saloon Cabin
+      // 1b. Initialize Auxiliary FaceDetector (BlazeFace short-range) for eyewear/profile resilience
+      try {
+        this.faceDetector = await FaceDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: BLAZE_FACE_MODEL_URL,
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          minDetectionConfidence: 0.25,
+        });
+      } catch (bfGpuErr) {
+        try {
+          this.faceDetector = await FaceDetector.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: BLAZE_FACE_MODEL_URL,
+              delegate: 'CPU',
+            },
+            runningMode: 'VIDEO',
+            minDetectionConfidence: 0.25,
+          });
+        } catch (bfCpuErr) {
+          console.warn('[VisionEngine] Auxiliary FaceDetector init skipped:', bfCpuErr.message);
+          this.faceDetector = null;
+        }
+      }
+
+      // 1c. Initialize Driver Cabin ObjectDetector for Mobile Phone usage
+      try {
+        this.objectDetector = await ObjectDetector.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: OBJECT_DETECTOR_MODEL_URL,
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          scoreThreshold: 0.35,
+          maxResults: 10,
+        });
+      } catch (objErr) {
+        console.warn('[VisionEngine] Driver ObjectDetector init failed:', objErr.message);
+        this.objectDetector = null;
+      }
+
+      this.driverModelsLoaded = true;
+      this.isLoadingDriverModels = false;
+      this.emit('statusChange', { status: 'DRIVER_MODELS_READY', message: 'Driver vision models ready' });
+      return true;
+    } catch (err) {
+      console.warn('[VisionEngine] Driver vision loading failed:', err);
+      this.driverModelsLoaded = false;
+      this.isLoadingDriverModels = false;
+      return false;
+    }
+  }
+
+  /**
+   * Stage 2 (500 ms yield): Saloon Passenger Detector (EfficientDet-Lite0 & PoseLandmarker)
+   */
+  async loadPassengerVision() {
+    if (this.passengerModelsLoaded || this.isLoadingPassengerModels) return this.passengerModelsLoaded;
+    this.isLoadingPassengerModels = true;
+    try {
+      const vision = await this._getVisionFileset();
+
+      // Check if ObjectDetector model file exists
+      try {
+        const headCheck = await fetch(OBJECT_DETECTOR_MODEL_URL, { method: 'HEAD' });
+        if (!headCheck.ok) {
+          this.passengerDetectorReason = 'model file missing';
+        }
+      } catch (fErr) {
+        // offline or local relative fetch error
+      }
+
+      // Initialize Dedicated Passenger ObjectDetector for Saloon Cabin
       try {
         this.passengerDetector = await ObjectDetector.createFromOptions(vision, {
           baseOptions: {
@@ -477,7 +586,7 @@ export class VisionEngine {
         this.passengerDetector = this.objectDetector;
       }
 
-      // 2c. Initialize MediaPipe PoseLandmarker for Passenger Torso Pose Analysis
+      // Initialize MediaPipe PoseLandmarker for Passenger Torso Pose Analysis
       try {
         this.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
           baseOptions: {
@@ -491,44 +600,88 @@ export class VisionEngine {
           minTrackingConfidence: 0.35,
         });
       } catch (poseErr) {
-        // Fallback to box-based tracking when offline or pose landmarker unavailable
         this.poseLandmarker = null;
       }
 
-      // 3. Initialize MobileNetV3 ONNX Drowsiness Model
-      this.onnxError = null;
-      this.onnxStatus = 'Initializing';
+      this.passengerModelsLoaded = true;
+      this.isLoadingPassengerModels = false;
+      this.emit('statusChange', { status: 'PASSENGER_MODELS_READY', message: 'Passenger detector ready' });
+      return true;
+    } catch (err) {
+      console.warn('[VisionEngine] Passenger detector loading failed:', err);
+      this.passengerModelsLoaded = false;
+      this.isLoadingPassengerModels = false;
+      return false;
+    }
+  }
+
+  /**
+   * Stage 3 (1000 ms yield): MobileNetV3 ONNX Drowsiness Model
+   */
+  async loadOnnxClassifier() {
+    if (this.onnxLoaded || this.isOnnxLoading) return this.onnxLoaded;
+    this.isOnnxLoading = true;
+    this.onnxError = null;
+    this.onnxStatus = 'Initializing';
+
+    try {
+      if (typeof ort !== 'undefined') {
+        ort.env.wasm.numThreads = 1;
+        ort.env.wasm.wasmPaths = '/models/';
+        this.onnxSession = await ort.InferenceSession.create(ONNX_DROWSINESS_MODEL_URL, {
+          executionProviders: ['wasm'],
+        });
+        this.onnxLoaded = true;
+        this.isOnnxLoading = false;
+        this.onnxStatus = 'Session Active (WASM)';
+        console.info('[VisionEngine] MobileNetV3 ONNX session created successfully via WASM');
+        this.emit('statusChange', { status: 'ONNX_READY', message: 'ONNX classifier loaded' });
+        return true;
+      }
+    } catch (onnxErr) {
+      console.warn('[VisionEngine] Local ONNX WASM load failed, trying CDN fallback:', onnxErr);
       try {
         if (typeof ort !== 'undefined') {
-          ort.env.wasm.numThreads = 1;
-          ort.env.wasm.wasmPaths = {
-            wasm: ortWasmUrl,
-            mjs: ortMjsUrl,
-          };
-          this.onnxSession = await ort.InferenceSession.create(ONNX_DROWSINESS_MODEL_URL, {
-            executionProviders: ['wasm'],
-          });
-          this.onnxLoaded = true;
-          this.onnxStatus = 'Session Active (WASM)';
-          console.info('[VisionEngine] MobileNetV3 ONNX session created successfully via WASM');
-        }
-      } catch (onnxErr) {
-        console.warn('[VisionEngine] Local ONNX WASM load failed, trying CDN fallback:', onnxErr);
-        try {
           ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
           this.onnxSession = await ort.InferenceSession.create(ONNX_DROWSINESS_MODEL_URL, {
             executionProviders: ['wasm'],
           });
           this.onnxLoaded = true;
+          this.isOnnxLoading = false;
           this.onnxStatus = 'Session Active (CDN Fallback)';
           console.info('[VisionEngine] MobileNetV3 ONNX session created via CDN fallback');
-        } catch (cdnErr) {
-          console.error('[VisionEngine] ONNX InferenceSession.create error:', cdnErr.message || cdnErr);
-          this.onnxLoaded = false;
-          this.onnxError = cdnErr.message || String(cdnErr);
-          this.onnxStatus = `Failed: ${this.onnxError}`;
+          this.emit('statusChange', { status: 'ONNX_READY', message: 'ONNX classifier loaded (CDN)' });
+          return true;
         }
+      } catch (cdnErr) {
+        console.error('[VisionEngine] ONNX InferenceSession.create error:', cdnErr.message || cdnErr);
+        this.onnxLoaded = false;
+        this.isOnnxLoading = false;
+        this.onnxError = cdnErr.message || String(cdnErr);
+        this.onnxStatus = `Failed: ${this.onnxError}`;
+        return false;
       }
+    }
+    this.isOnnxLoading = false;
+    return false;
+  }
+
+  async loadModels() {
+    if (this.modelsLoaded || this.isLoadingModels) return this.modelsLoaded;
+    this.isLoadingModels = true;
+    this.emit('statusChange', { status: 'LOADING_MODELS', message: 'Initializing MediaPipe AI models…' });
+
+    try {
+      // Stage 1 (0 ms immediate): Driver Face & Eyewear Models
+      await this.loadDriverVision();
+
+      // Stage 2 (500 ms yield): Saloon Passenger Detector
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await this.loadPassengerVision();
+
+      // Stage 3 (1000 ms yield): MobileNetV3 ONNX Drowsiness Classifier
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await this.loadOnnxClassifier();
 
       this.modelsLoaded = true;
       this.isLoadingModels = false;
@@ -543,6 +696,15 @@ export class VisionEngine {
         message: 'Running in synthetic edge simulation mode (hardware/CDN fallback)',
       });
       return false;
+    }
+  }
+
+  /**
+   * Updates vision engine dynamic thresholds & feature toggles from Settings / fleetStore
+   */
+  setThresholds(newThresholds) {
+    if (newThresholds && typeof newThresholds === 'object') {
+      this.thresholds = { ...this.thresholds, ...newThresholds };
     }
   }
 
@@ -611,19 +773,37 @@ export class VisionEngine {
     }
   }
 
+  getPassengerDetectorStatus() {
+    if (this.passengerDetector || this.objectDetector) {
+      return { available: true, reason: null };
+    }
+    if (!this.isInitialized) {
+      return { available: false, reason: 'monitoring not started' };
+    }
+    return {
+      available: false,
+      reason: this.passengerDetectorReason || 'load error',
+    };
+  }
+
   /**
    * Runs MediaPipe ObjectDetector (efficientdet_lite0.tflite) on a passenger video element.
-   * Returns real person bounding boxes and passenger count.
+   * Returns real person bounding boxes and passenger count. Throttled with mutex lock.
    */
   detectPassengers(videoElem, timestampMs = null) {
+    if (this.isDetectingPassengers) {
+      return null;
+    }
     const detector = this.passengerDetector || this.objectDetector;
     if (!detector) {
-      return { count: 0, detections: [], isOvercrowded: false, unavailable: true };
+      const reason = this.passengerDetectorReason || (!this.isRunning ? 'monitoring not started' : 'loading');
+      return { count: 0, detections: [], isOvercrowded: false, unavailable: true, reason };
     }
     if (!videoElem || videoElem.readyState < 2 || !videoElem.videoWidth) {
       return { count: 0, detections: [], isOvercrowded: false, unavailable: false };
     }
 
+    this.isDetectingPassengers = true;
     try {
       const now = timestampMs != null ? timestampMs : performance.now();
       const t = Math.max(now, (this._lastPassengerTimestamp || 0) + 1);
@@ -683,6 +863,8 @@ export class VisionEngine {
     } catch (err) {
       console.warn('[VisionEngine] detectPassengers error:', err.message);
       return { count: 0, detections: [], isOvercrowded: false };
+    } finally {
+      this.isDetectingPassengers = false;
     }
   }
 
@@ -895,21 +1077,27 @@ export class VisionEngine {
   }
 
   // -------------------------------------------------------------------------
-  // Main Offscreen Inference Loop (10-15 Hz NFR-2)
+  // Main Offscreen Inference Loop (~8 FPS NFR-2)
   // -------------------------------------------------------------------------
   _startProcessingLoop() {
     const loop = (currentTimeMs) => {
       if (!this.isRunning) return;
 
       const elapsed = currentTimeMs - this.lastFrameTimeMs;
-      if (elapsed >= this.frameIntervalMs) {
+      // ~8 FPS (125 ms minimum interval) with inference mutex guard
+      if (elapsed >= this.frameIntervalMs && !this.isDriverInferring) {
         this.lastFrameTimeMs = currentTimeMs;
         const currentFps = elapsed > 0 ? Math.round(1000 / elapsed) : this.targetFps;
 
         const activeVid = this.activeVideo || this.frontVideo || this.rearVideo;
-        if (this.mode === 'LIVE' && this.modelsLoaded && activeVid && activeVid.readyState >= 2) {
-          this._processLiveFrame(currentTimeMs, currentFps);
-        } else if (this.mode === 'SIMULATION' || !this.modelsLoaded) {
+        if (this.mode === 'LIVE' && (this.driverModelsLoaded || this.modelsLoaded) && activeVid && activeVid.readyState >= 2) {
+          this.isDriverInferring = true;
+          try {
+            this._processLiveFrame(currentTimeMs, currentFps);
+          } finally {
+            this.isDriverInferring = false;
+          }
+        } else if (this.mode === 'SIMULATION' || (!this.driverModelsLoaded && !this.modelsLoaded)) {
           this._processSimulatedFrame(currentFps);
         }
       }
@@ -939,13 +1127,37 @@ export class VisionEngine {
     let headPose = null;
     let faceFound = false;
     let faceBox = null;
+    let eyesVisible = true;
 
     if (isDriverFeed) {
       try {
         const landmarkerResult = this.faceLandmarker?.detectForVideo(video, timestampMs);
         if (landmarkerResult?.faceLandmarks?.length > 0) {
           faceFound = true;
-          const landmarks = landmarkerResult.faceLandmarks[0];
+          let landmarks = landmarkerResult.faceLandmarks[0];
+          let matrixIdx = 0;
+
+          // In challenging conditions (glasses, glare, reflections), select the primary driver face (largest area)
+          if (landmarkerResult.faceLandmarks.length > 1) {
+            let maxArea = -1;
+            for (let f = 0; f < landmarkerResult.faceLandmarks.length; f++) {
+              const fl = landmarkerResult.faceLandmarks[f];
+              let fMinX = 1, fMaxX = 0, fMinY = 1, fMaxY = 0;
+              for (let i = 0; i < fl.length; i++) {
+                const pt = fl[i];
+                if (pt.x < fMinX) fMinX = pt.x;
+                if (pt.x > fMaxX) fMaxX = pt.x;
+                if (pt.y < fMinY) fMinY = pt.y;
+                if (pt.y > fMaxY) fMaxY = pt.y;
+              }
+              const area = (fMaxX - fMinX) * (fMaxY - fMinY);
+              if (area > maxArea) {
+                maxArea = area;
+                landmarks = fl;
+                matrixIdx = f;
+              }
+            }
+          }
 
           // Compute exact normalized face bounding box from detected landmarks
           let minX = 1, maxX = 0, minY = 1, maxY = 0;
@@ -974,15 +1186,66 @@ export class VisionEngine {
           mar = Math.round(computeMouthAspectRatio(landmarks) * 1000) / 1000;
 
           // Head Pose calculation
-          const matrix = landmarkerResult.facialTransformationMatrixes?.[0]?.data || null;
+          const matrix = landmarkerResult.facialTransformationMatrixes?.[matrixIdx]?.data || null;
           headPose = computeHeadPose(landmarks, matrix);
 
+          // Check if dark sunglasses / tinted lenses conceal eye landmarks
+          if (this.cropCtx && this.cropCanvas && video) {
+            try {
+              const [ex, ey, ew, eh] = getEyeCropBox(landmarks, video.videoWidth, video.videoHeight);
+              if (ew > 4 && eh > 4) {
+                this.cropCtx.drawImage(video, ex, ey, ew, eh, 0, 0, 16, 16);
+                const pData = this.cropCtx.getImageData(0, 0, 16, 16).data;
+                let totalLum = 0;
+                for (let p = 0; p < pData.length; p += 4) {
+                  totalLum += 0.299 * pData[p] + 0.587 * pData[p + 1] + 0.114 * pData[p + 2];
+                }
+                const avgLum = totalLum / (pData.length / 4);
+                // Opaque dark sunglasses have avgLum < 45 in the eye bounding box
+                if (avgLum < 45) {
+                  eyesVisible = false;
+                  ear = null;
+                }
+              }
+            } catch (e) {}
+          }
+
           // Trigger asynchronous ONNX MobileNetV3 inference if model is loaded and not already running
-          if (this.onnxLoaded && !this.isOnnxInferencing && landmarks) {
+          if (eyesVisible && this.onnxLoaded && !this.isOnnxInferencing && landmarks) {
             this.isOnnxInferencing = true;
             this._runOnnxDrowsinessInference(video, landmarks).finally(() => {
               this.isOnnxInferencing = false;
             });
+          }
+        }
+
+        // Auxiliary FaceDetector (BlazeFace fallback) when 3D face mesh presence is lost under sunglasses / profiles
+        if (!faceFound && this.thresholds?.enableBlazeFaceFallback && this.faceDetector) {
+          try {
+            const bfResult = this.faceDetector.detectForVideo(video, timestampMs);
+            if (bfResult?.detections?.length > 0) {
+              const bestDet = bfResult.detections.reduce((prev, curr) =>
+                (curr.categories?.[0]?.score || 0) > (prev.categories?.[0]?.score || 0) ? curr : prev
+              );
+              if (bestDet && bestDet.boundingBox) {
+                faceFound = true;
+                const vw = video.videoWidth || 1;
+                const vh = video.videoHeight || 1;
+                const bb = bestDet.boundingBox;
+                faceBox = {
+                  x: Math.max(0, bb.originX / vw),
+                  y: Math.max(0, bb.originY / vh),
+                  width: Math.min(1.0 - Math.max(0, bb.originX / vw), bb.width / vw),
+                  height: Math.min(1.0 - Math.max(0, bb.originY / vh), bb.height / vh),
+                };
+                ear = null;
+                mar = null;
+                headPose = null;
+                eyesVisible = false;
+              }
+            }
+          } catch (bfErr) {
+            // auxiliary detector error
           }
         }
       } catch (err) {
@@ -1012,17 +1275,37 @@ export class VisionEngine {
 
             // Phone detection (only monitored for driver feeds)
             if (isDriverFeed && (name.includes('phone') || name.includes('cell')) && category.score >= PHONE_CONFIDENCE_THRESHOLD) {
-              phoneDetected = true;
-              phoneConfidence = Math.max(phoneConfidence, category.score);
+              let candidatePhone = true;
+              let candidateBox = null;
               if (det.boundingBox) {
                 const vw = video.videoWidth || 1;
                 const vh = video.videoHeight || 1;
-                phoneBox = {
+                candidateBox = {
                   x: det.boundingBox.originX / vw,
                   y: det.boundingBox.originY / vh,
                   width: det.boundingBox.width / vw,
                   height: det.boundingBox.height / vh,
                 };
+
+                // False Positive Rejection: Sunglasses / Eyewear filter (behind settings toggle)
+                if (this.thresholds?.enableSunglassesPhoneFilter && faceBox) {
+                  const eyeZoneTop = faceBox.y + faceBox.height * 0.12;
+                  const eyeZoneBottom = faceBox.y + faceBox.height * 0.60;
+                  const phoneCx = candidateBox.x + candidateBox.width / 2;
+                  const phoneCy = candidateBox.y + candidateBox.height / 2;
+                  const inEyeZone = (phoneCx >= faceBox.x && phoneCx <= faceBox.x + faceBox.width) &&
+                                    (phoneCy >= eyeZoneTop && phoneCy <= eyeZoneBottom);
+                  const aspect = candidateBox.width / Math.max(0.001, candidateBox.height);
+                  if (inEyeZone && aspect >= 0.85) {
+                    candidatePhone = false;
+                  }
+                }
+              }
+
+              if (candidatePhone) {
+                phoneDetected = true;
+                phoneConfidence = Math.max(phoneConfidence, category.score);
+                if (candidateBox) phoneBox = candidateBox;
               }
             }
 
@@ -1070,8 +1353,8 @@ export class VisionEngine {
         : rawPersonCount;
 
     // 4. Derive Eye State (MobileNetV3 ONNX) and Yawn State (MediaPipe MAR only)
-    let eyeState = isDriverFeed ? (faceFound ? 'Open' : 'n/a') : 'N/A';
-    let eyeConfidence = isDriverFeed && faceFound ? 0.95 : 0.0;
+    let eyeState = isDriverFeed ? (faceFound ? (eyesVisible ? 'Open' : 'Eyes Occluded') : 'n/a') : 'N/A';
+    let eyeConfidence = isDriverFeed && faceFound && eyesVisible ? 0.95 : 0.0;
     let eyeLatencyMs = 0;
     let onnxModelActive = false;
     let isYawning = false;
@@ -1080,7 +1363,12 @@ export class VisionEngine {
     let pOpen = null;
 
     if (isDriverFeed && faceFound) {
-      if (this.onnxLoaded && this.lastOnnxResult && (now - this.lastOnnxResult.timestamp < 1500)) {
+      if (!eyesVisible) {
+        eyeState = 'Eyes Occluded';
+        eyeConfidence = 0.0;
+        isDrowsy = false;
+        onnxModelActive = false;
+      } else if (this.onnxLoaded && this.lastOnnxResult && (now - this.lastOnnxResult.timestamp < 1500)) {
         eyeState = this.lastOnnxResult.eyeState;
         eyeConfidence = this.lastOnnxResult.confidence;
         eyeLatencyMs = this.lastOnnxResult.latencyMs;
@@ -1099,17 +1387,20 @@ export class VisionEngine {
       isYawning = mar != null && mar > MAR_YAWN_THRESHOLD;
       // Drowsiness is strictly computed via calibrated MediaPipe EAR geometry (current live threshold: 0.21)
       // MobileNetV3 ONNX eye classifier is displayed in the debug panel only (User Mandate 7)
-      isDrowsy = ear != null && ear < EAR_DROWSY_THRESHOLD;
+      isDrowsy = eyesVisible && ear != null && ear < EAR_DROWSY_THRESHOLD;
 
       // Derive pClosed and pOpen
       if (onnxModelActive && this.lastOnnxResult?.pClosed != null) {
         pClosed = this.lastOnnxResult.pClosed;
         pOpen = this.lastOnnxResult.pOpen;
-      } else {
+      } else if (eyesVisible) {
         pClosed = eyeState === 'Closed'
           ? Math.round(eyeConfidence * 1000) / 1000
           : Math.round((1.0 - eyeConfidence) * 1000) / 1000;
         pOpen = Math.round((1.0 - pClosed) * 1000) / 1000;
+      } else {
+        pClosed = null;
+        pOpen = null;
       }
     } else if (isDriverFeed && !faceFound) {
       eyeState = 'n/a';
@@ -1121,7 +1412,7 @@ export class VisionEngine {
       onnxModelActive = false;
     }
 
-    let drowsinessState = isDriverFeed ? (faceFound ? (isDrowsy ? 'Closed' : isYawning ? 'yawn' : 'Open') : 'N/A') : 'N/A';
+    let drowsinessState = isDriverFeed ? (faceFound ? (!eyesVisible ? 'Eyes Occluded' : isDrowsy ? 'Closed' : isYawning ? 'yawn' : 'Open') : 'N/A') : 'N/A';
     let yawnState = isDriverFeed ? (faceFound ? (isYawning ? 'yawn' : 'no_yawn') : 'n/a') : 'N/A';
 
     const isDistracted =
@@ -1155,6 +1446,7 @@ export class VisionEngine {
         : 'Active',
       faceFound,
       faceDetected: faceFound,
+      eyesVisible,
       faceBox,
       phoneBox,
       ear,
@@ -1174,8 +1466,11 @@ export class VisionEngine {
       drowsinessState,
       drowsinessConfidence: isDrowsy ? eyeConfidence : isYawning ? Math.min(1.0, Math.round((((mar || 0.60) - MAR_YAWN_THRESHOLD) / 0.20 + 0.70) * 100) / 100) : (isDriverFeed ? eyeConfidence : 0),
       drowsinessLatencyMs: eyeLatencyMs,
+      onnxLoaded: this.onnxLoaded,
       onnxModelActive,
-      onnxStatus: this.onnxStatus,
+      onnxStatus: this.onnxLoaded
+        ? (isDriverFeed && faceFound && !eyesVisible ? 'Paused (Eyes Occluded)' : 'Session Active (WASM)')
+        : (this.onnxError ? `Failed: ${this.onnxError}` : 'Not loaded'),
       onnxError: this.onnxError,
       eyeBackend,
       pClosed,

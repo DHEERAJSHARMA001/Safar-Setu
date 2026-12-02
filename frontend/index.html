@@ -4,16 +4,44 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="description" content="AI-Driven Commercial Vehicle Safety & Violation Detection System — Real-time edge AI for safer mountain highways" />
-    <meta name="theme-color" content="#0a0e1a" />
+    <meta name="theme-color" content="#15803d" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <title>CVS — Commercial Vehicle Safety</title>
+    <title>Safar Setu — Commercial Vehicle Safety System</title>
   </head>
-  <body>
-    <div id="root"></div>
+  <body style="margin: 0; padding: 0; background-color: #f8faf7; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">
+    <div id="root">
+      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #f8faf7; color: #1e293b; padding: 24px; box-sizing: border-box;">
+        <div style="display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 420px;">
+          <!-- Safar Setu Shield / Bus Emblem Icon -->
+          <div style="width: 72px; height: 72px; border-radius: 18px; background: linear-gradient(135deg, #15803d 0%, #166534 100%); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 25px -5px rgba(21, 128, 61, 0.35); margin-bottom: 20px;">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M8 11h8"/>
+              <path d="M8 15h8"/>
+              <circle cx="9" cy="15" r="1"/>
+              <circle cx="15" cy="15" r="1"/>
+            </svg>
+          </div>
+
+          <!-- Project Title & Subtitle -->
+          <h1 style="margin: 0 0 6px 0; font-size: 1.65rem; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">Safar Setu</h1>
+          <p style="margin: 0 0 28px 0; font-size: 0.88rem; font-weight: 500; color: #64748b;">Commercial Vehicle Safety System</p>
+
+          <!-- Subtle animated progress indicator / spinner -->
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+            <div style="width: 32px; height: 32px; border: 3px solid rgba(21, 128, 61, 0.2); border-top-color: #15803d; border-radius: 50%; animation: cvsSpin 0.9s linear infinite;"></div>
+            <span style="font-size: 0.78rem; font-weight: 600; color: #15803d; letter-spacing: 0.02em;">Initializing Edge AI &amp; Telemetry...</span>
+          </div>
+        </div>
+      </div>
+      <style>
+        @keyframes cvsSpin { to { transform: rotate(360deg); } }
+      </style>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
